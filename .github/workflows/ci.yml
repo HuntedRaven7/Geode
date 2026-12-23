@@ -93,13 +93,16 @@ jobs:
             debhelper-compat dh-python pybuild-plugin-pyproject python3-all \
             python3-setuptools python3-urwid build-essential devscripts
       - name: Build binary package
-        run: dpkg-buildpackage -us -uc -b
+        run: |
+          dpkg-buildpackage -us -uc -b
+          mkdir -p artifacts
+          cp ../debknife_*.deb artifacts/
       - name: Verify package contents
-        run: dpkg-deb -c ../debknife_*.deb
+        run: dpkg-deb -c artifacts/debknife_*.deb
       - uses: actions/upload-artifact@v4
         with:
           name: debknife-deb
-          path: ../debknife_*.deb
+          path: artifacts/debknife_*.deb
 
   iso-build:
     if: github.event_name == 'workflow_dispatch' && inputs.build_iso
