@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Build a Debian 13 live ISO with debknife and bootc from the Gems APT repo.
+#
+# live-build 7.x from Debian 13 is required; on other hosts the build runs in a
+# privileged debian:trixie container via podman so apt/syslinux/debootstrap
+# match the target release exactly.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ISO_DIR="$ROOT/iso"
 BUILD_DIR="$ISO_DIR/build"
-# live-build always reads <cwd>/config, so build config lives inside BUILD_DIR.
-CONFIG_DIR="$BUILD_DIR/config"
 # shellcheck source=versions.env
 source "$ISO_DIR/versions.env"
 
@@ -22,8 +24,53 @@ need() {
   command -v "$1" >/dev/null 2>&1 || { echo "missing required build tool: $1" >&2; exit 1; }
 }
 
+run_in_container() {
+  need podman
+  mkdir -p "$BUILD_DIR/inputs"
+  local args=(
+    --rm --privileged
+    -v "$ROOT:/work" -w /work
+    -e DEBKNIFE_IN_CONTAINER=1
+    -e "DEBKNIFE_IMAGE=$DEBKNIFE_IMAGE"
+  )
+  if [[ -n "$DEBKNIFE_CONFIG" ]]; then
+    cp "$DEBKNIFE_CONFIG" "$BUILD_DIR/inputs/config.toml"
+    args+=(-e DEBKNIFE_CONFIG=/work/iso/build/inputs/config.toml)
+  fi
+  if [[ -n "$DEBKNIFE_OFFLINE_IMAGE" ]]; then
+    [[ -d "$DEBKNIFE_OFFLINE_IMAGE" ]] || {
+      echo "offline OCI image directory not found: $DEBKNIFE_OFFLINE_IMAGE" >&2; exit 1;
+    }
+    rm -rf "$BUILD_DIR/inputs/oci-image"
+    mkdir -p "$BUILD_DIR/inputs/oci-image"
+    cp -a "$DEBKNIFE_OFFLINE_IMAGE/." "$BUILD_DIR/inputs/oci-image/"
+    args+=(-e DEBKNIFE_OFFLINE_IMAGE=/work/iso/build/inputs/oci-image)
+  fi
+  if [[ -n "$DEBKNIFE_LOCAL_DEB" && "$DEBKNIFE_LOCAL_DEB" != "1" ]]; then
+    [[ -f "$DEBKNIFE_LOCAL_DEB" ]] || { echo "missing .deb: $DEBKNIFE_LOCAL_DEB" >&2; exit 1; }
+    cp "$DEBKNIFE_LOCAL_DEB" "$BUILD_DIR/inputs/"
+    args+=(-e "DEBKNIFE_LOCAL_DEB=/work/iso/build/inputs/$(basename "$DEBKNIFE_LOCAL_DEB")")
+  elif [[ "$DEBKNIFE_LOCAL_DEB" == "1" ]]; then
+    args+=(-e DEBKNIFE_LOCAL_DEB=1)
+  fi
+  echo "==> Building ISO in privileged debian:$DEBIAN_SUITE container"
+  exec podman run "${args[@]}" "debian:$DEBIAN_SUITE" ./iso/build.sh
+}
+
 main() {
-  [[ $EUID -eq 0 ]] || { echo "iso/build.sh must run as root (live-build needs root)" >&2; exit 1; }
+  if [[ "${DEBKNIFE_IN_CONTAINER:-}" != "1" ]] && ! grep -qs '^ID=debian' /etc/os-release; then
+    run_in_container
+    return
+  fi
+
+  [[ $EUID -eq 0 ]] || { echo "iso/build.sh must run as root inside the build container" >&2; exit 1; }
+  if [[ "${DEBKNIFE_IN_CONTAINER:-}" == "1" ]]; then
+    echo "==> Installing live-build toolchain in container"
+    apt-get update -qq
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      live-build debootstrap xorriso squashfs-tools curl gnupg python3 ca-certificates \
+      dpkg-dev
+  fi
   for tool in lb debootstrap gpg curl python3 sed sha256sum; do
     need "$tool"
   done
@@ -34,9 +81,11 @@ main() {
   )
 
   echo "==> Configuring live-build ($DEBIAN_SUITE, amd64, Gems: $GEMS_REPO_URL)"
-  rm -rf "$BUILD_DIR"
-  mkdir -p "$BUILD_DIR/artifacts"
-  mkdir -p "$CONFIG_DIR/archives" \
+  # live-build always reads <cwd>/config, so build config lives inside BUILD_DIR.
+  CONFIG_DIR="$BUILD_DIR/config"
+  rm -rf "$CONFIG_DIR" "$BUILD_DIR/chroot" "$BUILD_DIR/binary"
+  mkdir -p "$BUILD_DIR/artifacts" \
+           "$CONFIG_DIR/archives" \
            "$CONFIG_DIR/package-lists" \
            "$CONFIG_DIR/includes.chroot/etc/debknife" \
            "$CONFIG_DIR/includes.chroot/root" \
@@ -51,17 +100,11 @@ main() {
   curl -fsSL "$GEMS_REPO_URL/repo.gpg" -o "$CONFIG_DIR/archives/gems.key.chroot"
   cp "$CONFIG_DIR/archives/gems.key.chroot" "$CONFIG_DIR/archives/gems.key.binary"
 
-  # Debian 13 uses trixie-security; live-build's generated "trixie/updates"
-  # security entry is stale, so disable auto-security and provide our own.
+  # Debian 13 uses trixie-security; provide an explicit security source.
   printf 'deb http://deb.debian.org/debian-security %s-security main\n' "$DEBIAN_SUITE" \
     > "$CONFIG_DIR/archives/debian-security.list.chroot"
   cp "$CONFIG_DIR/archives/debian-security.list.chroot" \
     "$CONFIG_DIR/archives/debian-security.list.binary"
-
-  # The minimal debootstrap chroot has no CA bundle when apt first refreshes
-  # Gems; skip TLS peer verification for that host only via --apt-options
-  # (live-build 5.x ignores config/apt/apt.conf). Repo GPG signature is still
-  # verified with the armored key in config/archives.
 
   cp "$ISO_DIR/templates/config.toml.example" \
     "$CONFIG_DIR/includes.chroot/etc/debknife/config.toml.example"
@@ -94,7 +137,6 @@ main() {
     packages=("${packages[@]/debknife}")
     mkdir -p "$CONFIG_DIR/packages.chroot"
     if [[ "$DEBKNIFE_LOCAL_DEB" == "1" ]]; then
-      need dpkg-buildpackage
       echo "==> Building local debknife Debian package"
       (cd "$ROOT" && dpkg-buildpackage -us -uc -b -d)
       cp "$ROOT"/../debknife_*.deb "$BUILD_DIR/artifacts/"
@@ -120,7 +162,7 @@ main() {
       --security false \
       --firmware-chroot false \
       --firmware-binary false \
-      --apt-options '--yes -o Acquire::https::quinn.tarxz.zip::Verify-Peer=false' \
+      --debootstrap-options "--include=ca-certificates" \
       --bootappend-live "boot=live components quiet"
     echo "==> Running lb build"
     lb build

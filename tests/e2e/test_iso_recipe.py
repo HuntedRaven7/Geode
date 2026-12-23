@@ -41,8 +41,10 @@ def test_iso_recipe_references_debian_13_and_gems():
     assert "--mode debian" in build
     assert "--security false" in build
     assert "--firmware-chroot false" in build
-    assert "--apt-options" in build
+    assert "--debootstrap-options" in build
+    assert "podman run" in build
     assert 'cd "$BUILD_DIR"' in build
+    assert "network-manager" in build
     for pkg in (
         "bootc",
         "bootupd",
