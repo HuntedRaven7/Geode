@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "geode"
-version = "0.1.0"
+version = "0.3.0"
 description = "Archinstall-style TUI installer for bootc composefs images on Debian"
 readme = "README.md"
 requires-python = ">=3.11"

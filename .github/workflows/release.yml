@@ -39,7 +39,8 @@ jobs:
           sudo apt-get install -y podman
       - name: Build Debian 13 live ISO
         run: |
-          env GEODE_IMAGE="${{ vars.GEODE_DEFAULT_IMAGE }}" ./iso/build.sh
+          # Build the .deb from this checkout until Gems publishes the geode package.
+          env GEODE_LOCAL_DEB=1 GEODE_IMAGE="${{ vars.GEODE_DEFAULT_IMAGE }}" ./iso/build.sh
           mkdir -p artifacts
           cp iso/build/*.iso iso/build/*.sha256 artifacts/
       - uses: actions/upload-artifact@v4
