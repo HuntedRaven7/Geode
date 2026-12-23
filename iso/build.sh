@@ -59,11 +59,9 @@ main() {
     "$CONFIG_DIR/archives/debian-security.list.binary"
 
   # The minimal debootstrap chroot has no CA bundle when apt first refreshes
-  # Gems; skip TLS peer verification for that host only (the GPG-signed repo
-  # key in config/archives still verifies package integrity).
-  mkdir -p "$CONFIG_DIR/apt"
-  printf 'Acquire::https::%s::Verify-Peer "false";\n' "quinn.tarxz.zip" \
-    > "$CONFIG_DIR/apt/apt.conf"
+  # Gems; skip TLS peer verification for that host only via --apt-options
+  # (live-build 5.x ignores config/apt/apt.conf). Repo GPG signature is still
+  # verified with the armored key in config/archives.
 
   cp "$ISO_DIR/templates/config.toml.example" \
     "$CONFIG_DIR/includes.chroot/etc/debknife/config.toml.example"
@@ -122,6 +120,7 @@ main() {
       --security false \
       --firmware-chroot false \
       --firmware-binary false \
+      --apt-options '--yes -o Acquire::https::quinn.tarxz.zip::Verify-Peer=false' \
       --bootappend-live "boot=live components quiet"
     echo "==> Running lb build"
     lb build
