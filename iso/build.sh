@@ -51,6 +51,13 @@ main() {
   curl -fsSL "$GEMS_REPO_URL/repo.gpg" -o "$CONFIG_DIR/archives/gems.key.chroot"
   cp "$CONFIG_DIR/archives/gems.key.chroot" "$CONFIG_DIR/archives/gems.key.binary"
 
+  # Debian 13 uses trixie-security; live-build's generated "trixie/updates"
+  # security entry is stale, so disable auto-security and provide our own.
+  printf 'deb http://deb.debian.org/debian-security %s-security main\n' "$DEBIAN_SUITE" \
+    > "$CONFIG_DIR/archives/debian-security.list.chroot"
+  cp "$CONFIG_DIR/archives/debian-security.list.chroot" \
+    "$CONFIG_DIR/archives/debian-security.list.binary"
+
   cp "$ISO_DIR/templates/config.toml.example" \
     "$CONFIG_DIR/includes.chroot/etc/debknife/config.toml.example"
 
@@ -105,6 +112,8 @@ main() {
       --architectures amd64 \
       --binary-images iso-hybrid \
       --initsystem systemd \
+      --security false \
+      --debootstrap-options "--include=ca-certificates" \
       --bootappend-live "boot=live components quiet"
     echo "==> Running lb build"
     lb build

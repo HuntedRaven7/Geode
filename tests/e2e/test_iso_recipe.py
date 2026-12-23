@@ -39,6 +39,7 @@ def test_iso_recipe_references_debian_13_and_gems():
     assert "$CONFIG_DIR/archives/gems.key.chroot" in build
     assert "$CONFIG_DIR/package-lists/debknife.list.chroot" in build
     assert "--mode debian" in build
+    assert "--debootstrap-options" in build
     assert 'cd "$BUILD_DIR"' in build
     for pkg in (
         "bootc",
