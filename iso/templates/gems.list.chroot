@@ -1,0 +1,1 @@
+deb [signed-by=/etc/apt/keyrings/gems.gpg arch=amd64] @GEMS_REPO_URL@ @GEMS_SUITE@ main

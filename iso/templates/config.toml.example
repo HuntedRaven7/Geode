@@ -1,0 +1,25 @@
+# debknife ISO configuration
+# Copy to /etc/debknife/config.toml (baked into ISO) or
+# /live/debknife/config.toml (override on booted media).
+#
+# When image is unset, the TUI prompts: "insert container: "
+# Example: image = "ghcr.io/projectbluefin/dakota:stable"
+# image = "ghcr.io/projectbluefin/dakota:stable"
+
+# Only used with --unattended:
+auto_install = false
+# install_mode = "guided"   # or "manual" for custom partitioning
+# disk = "/dev/sda"
+# filesystem = ""           # empty = follow image's bootc install config
+# encryption = "none"       # "luks" (manual mode) or "tpm2-luks" (guided)
+# luks_passphrase = ""
+# hostname = "debknife"
+# locale = "en_US.UTF-8"
+# timezone = "UTC"
+# keymap = "us"
+# username = ""
+# user_password = ""
+# root_ssh_keys = ["ssh-ed25519 AAAA... user@host"]
+# pull_secret = "/run/debknife/auth.json"
+# kargs = []
+# reboot = false
