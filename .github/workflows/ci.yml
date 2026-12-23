@@ -90,8 +90,8 @@ jobs:
         run: |
           apt-get update
           apt-get install -y --no-install-recommends git ca-certificates \
-            debhelper-compat dh-python python3-all python3-setuptools \
-            python3-urwid build-essential devscripts
+            debhelper-compat dh-python pybuild-plugin-pyproject python3-all \
+            python3-setuptools python3-urwid build-essential devscripts
       - name: Build binary package
         run: dpkg-buildpackage -us -uc -b
       - name: Verify package contents
