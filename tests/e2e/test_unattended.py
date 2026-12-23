@@ -120,6 +120,31 @@ def test_offline_oci_install_and_wifi_profiles(monkeypatch, tmp_path, fake_bin, 
     )
 
 
+def test_arch_style_composefs_uki_install(monkeypatch, tmp_path, fake_bin, tool_calls):
+    """An Arch-style sealed UKI/composefs image uses wheel-only admin group."""
+    apply_fake_env(monkeypatch, fake_bin)
+    monkeypatch.setenv("FAKE_IMAGE_MARKERS", "/usr/bin/bootc\n/usr/lib/bootc/6.12-uki.efi")
+    cfg = tmp_path / "arch.toml"
+    cfg.write_text(
+        'image = "ghcr.io/example/arch-bootc:latest"\n'
+        'disk = "/dev/sda"\n'
+        "acknowledge_destructive = true\n"
+        'username = "alice"\n'
+        'user_groups = ["wheel"]\n'
+        f'root_ssh_keys = ["{VALID_KEY}"]\n'
+        f'user_ssh_keys = ["{VALID_KEY}"]\n',
+        encoding="utf-8",
+    )
+    assert cli.main(["--config", str(cfg), "--unattended"]) == 0
+    calls = tool_calls()
+    assert any(c["tool"] == "podman" and "to-disk" in c["argv"] for c in calls)
+    deploy = fake_bin["capture"] / "deployment"
+    group = (deploy / "etc/group").read_text()
+    assert "wheel:x:10:alice" in group
+    assert "sudo:x:27:alice" not in group
+    assert (deploy / "home/alice/.ssh/authorized_keys").read_text() == VALID_KEY + "\n"
+
+
 def test_offline_cached_image_check(monkeypatch, tmp_path, fake_bin, tool_calls):
     apply_fake_env(monkeypatch, fake_bin)
     cfg = write_config(tmp_path / "cached.toml", offline=True)
