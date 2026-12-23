@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 
 from .config import Config
 from .disks import DiskLayout, build_layout, validate_device
-from .image import ImageInspection, ImageRef, auth_args, parse_image_ref
+from .image import ImageInspection, ImageRef, auth_args, parse_image_ref, tls_args
 
 STAGING_PLACEHOLDER = "${STAGING_DIR}"
 BOOTC_CONTAINER_ARGS = (
@@ -137,7 +137,7 @@ def build_plan(
     steps.append(
         Step(
             "pull",
-            ("podman", "pull", *auth, ref.podman_ref),
+            ("podman", "pull", *auth, *tls_args(ref), ref.podman_ref),
             "Pull the target bootc container image",
             sensitive=bool(config.pull_secret),
         )

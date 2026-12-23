@@ -273,6 +273,13 @@ def auth_args(pull_secret: str | Path | None) -> list[str]:
     return ["--authfile", str(pull_secret)]
 
 
+def tls_args(ref: ImageRef) -> list[str]:
+    """Allow plain HTTP for loopback registries (common for local mirrors/CI)."""
+    if ref.registry.startswith(("localhost", "127.0.0.1", "[::1]")):
+        return ["--tls-verify=false"]
+    return []
+
+
 def inspect_image(
     runner: CommandRunner,
     raw_ref: str,
@@ -290,6 +297,7 @@ def inspect_image(
         "skopeo",
         "inspect",
         *auth,
+        *tls_args(ref),
         "--override-arch",
         arch,
         "--override-os",
@@ -325,7 +333,7 @@ def inspect_image(
     probed = False
     if probe and ref.transport == "docker":
         # Make sure the image is in local storage so install does not pull twice.
-        pull = runner.run(["podman", "pull", *auth, ref.podman_ref], check=False)
+        pull = runner.run(["podman", "pull", *auth, *tls_args(ref), ref.podman_ref], check=False)
         if pull.returncode != 0:
             raise ImageCheckError(f"cannot pull {ref.canonical}: {pull.stderr.strip()}")
         markers = probe_image_files(runner, ref)

@@ -199,24 +199,6 @@ def disk_screen(
     on_back: Callable[[], None],
     error: str = "",
 ) -> urwid.Widget:
-    disks = list_disks(runner)
-    body: list[urwid.Widget] = [
-        heading("Disk & Encryption", "GPT + Discoverable Partitions Specification (DPS)"),
-    ]
-    if not disks:
-        body.append(urwid.AttrMap(urwid.Text(" ! No disks detected"), "error"))
-    else:
-        for d in disks:
-            size_gib = int(str(d["size"])) / (1024**3)
-            label = f"{d['path']}  ({size_gib:.1f} GiB)  {d['model']}".rstrip()
-            body.append(
-                urwid.AttrMap(
-                    urwid.RadioButton([], label, state=(d["path"] == config.disk)),
-                    "menu",
-                    "focus",
-                )
-            )
-    body.append(urwid.Divider())
     form = FormScreen(
         "Disk & Encryption",
         [
@@ -236,10 +218,73 @@ def disk_screen(
         error=error,
         show_title=False,
     )
-    form_body = form._w.body  # type: ignore[attr-defined]
-    for widget in form_body:
-        body.append(widget)
-    return urwid.ListBox(urwid.SimpleFocusListWalker(body))
+    body: list[urwid.Widget] = [
+        heading("Disk & Encryption", "GPT + Discoverable Partitions Specification (DPS)"),
+    ]
+    disks = list_disks(runner)
+    if not disks:
+        body.append(urwid.AttrMap(urwid.Text(" ! No disks detected"), "error"))
+    else:
+        group: list[urwid.RadioButton] = []
+        for d in disks:
+            size_gib = int(str(d["size"])) / (1024**3)
+            label = f"{d['path']}  ({size_gib:.1f} GiB)  {d['model']}".rstrip()
+            rb = urwid.RadioButton(
+                group,
+                label,
+                state=(d["path"] == config.disk),
+                on_state_change=lambda _btn, state, path=str(d["path"]): (
+                    state and form.edits["disk"].set_edit_text(path)
+                ),
+            )
+            body.append(urwid.AttrMap(rb, "menu", "focus"))
+    body.append(urwid.Divider())
+    body.extend(form._w.body)  # type: ignore[attr-defined]
+    screen = urwid.ListBox(urwid.SimpleFocusListWalker(body))
+    screen.form = form  # type: ignore[attr-defined]
+    return screen
+
+
+def confirm_wipe_screen(
+    disk: str,
+    on_confirm: Callable[[], None],
+    on_back: Callable[[], None],
+) -> FormScreen:
+    """Require the exact device path before any destructive disk operation."""
+
+    def save(values: dict[str, str]) -> None:
+        if values.get("confirm") != disk:
+            screen.set_error(f"Type {disk} exactly to confirm (booted media is always refused)")
+            return
+        on_confirm()
+
+    screen = FormScreen(
+        "Confirm disk wipe",
+        [("confirm", f"Type {disk} to confirm: ", None)],
+        {},
+        save,
+        on_back,
+        subtitle=f"ALL DATA ON {disk} WILL BE DESTROYED. This cannot be undone.",
+    )
+    return screen
+
+
+class InstallLogScreen(urwid.WidgetWrap):
+    """Live scrolling command log shown while the installer runs."""
+
+    def __init__(self, title: str = "Installing") -> None:
+        self.walker = urwid.SimpleFocusListWalker([urwid.Text(f" {title}...")])
+        super().__init__(
+            urwid.ListBox(self.walker),
+        )
+
+    def append(self, line: str) -> None:
+        for part in line.rstrip().splitlines() or [""]:
+            self.walker.append(urwid.Text(" " + part))
+        self.walker.set_focus(len(self.walker) - 1)
+
+    def lines(self) -> list[str]:
+        return [widget.text for widget in self.walker]
 
 
 def network_screen(

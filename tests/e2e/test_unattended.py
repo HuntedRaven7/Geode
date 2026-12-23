@@ -2,29 +2,12 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 
-from conftest import HASH, VALID_KEY, apply_fake_env
+from conftest import HASH, VALID_KEY, apply_fake_env, write_config
 from debknife import cli
 
 pytestmark = pytest.mark.e2e
-
-
-def write_config(path: Path, **extra) -> Path:
-    lines = [
-        'image = "ghcr.io/projectbluefin/dakota:stable"',
-        'disk = "/dev/sda"',
-        f'root_ssh_keys = ["{VALID_KEY}"]',
-        'hostname = "dakota-box"',
-        'username = "alice"',
-        f'user_password_hash = "{HASH}"',
-        f'user_ssh_keys = ["{VALID_KEY}"]',
-    ]
-    lines.extend(f"{k} = {v!r}" for k, v in extra.items() if isinstance(v, str))
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    return path
 
 
 def test_unattended_guided_install(monkeypatch, tmp_path, fake_bin, tool_calls):

@@ -73,6 +73,13 @@ def test_unpinned_image_prompt_and_full_tui_flow(monkeypatch, fake_bin, tool_cal
     assert "Confirm & Install" in summary
 
     app.confirm_install()
+    # Destructive wipe requires typing the exact disk name.
+    assert "Type /dev/sda to confirm" in app.body.edits["confirm"].caption
+    app.body.set_error("")
+    app.body.on_save({"confirm": "/dev/sdb"})
+    assert "Type /dev/sda exactly" in app.body._error_text.text
+    app.body.on_save({"confirm": "/dev/sda"})
+    assert any("starting install plan" in line for line in app.log_screen.lines())
     calls = tool_calls()
     assert any(c["tool"] == "podman" and "to-disk" in c["argv"] for c in calls)
     deploy = fake_bin["capture"] / "deployment"
@@ -95,6 +102,21 @@ def test_pinned_image_skips_prompt(monkeypatch, fake_bin):
     app.open_section("image")
     assert app.in_menu is True
     assert "pinned by" in app.message
+
+
+def test_disk_radio_buttons_populate_device_field(monkeypatch, fake_bin):
+    apply_fake_env(monkeypatch, fake_bin)
+    app = App(Config(), runner=SubprocessRunner(), uefi=True, image_pinned=False)
+    app.open_section("disk")
+    screen = app.body
+    radios = [
+        w.original_widget
+        for w in screen.body
+        if hasattr(w, "original_widget") and hasattr(w.original_widget, "group")
+    ]
+    assert len(radios) == 1
+    radios[0].set_state(True)
+    assert screen.form.edits["disk"].edit_text == "/dev/sda"
 
 
 def test_render_every_screen(monkeypatch, fake_bin):

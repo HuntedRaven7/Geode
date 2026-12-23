@@ -18,6 +18,27 @@ VALID_KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI" + "A" * 40 + " test@example"
 HASH = "$6$" + "a" * 16 + "$" + "b" * 86
 
 
+def write_config(path: Path, **extra: object) -> Path:
+    """Write a complete unattended TOML config for e2e tests."""
+    lines = [
+        'image = "ghcr.io/projectbluefin/dakota:stable"',
+        "acknowledge_destructive = true",
+        'disk = "/dev/sda"',
+        f'root_ssh_keys = ["{VALID_KEY}"]',
+        'hostname = "dakota-box"',
+        'username = "alice"',
+        f'user_password_hash = "{HASH}"',
+        f'user_ssh_keys = ["{VALID_KEY}"]',
+    ]
+    for key, value in extra.items():
+        if isinstance(value, str):
+            lines.append(f"{key} = {value!r}")
+        elif isinstance(value, bool):
+            lines.append(f"{key} = {str(value).lower()}")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
+
+
 def apply_fake_env(monkeypatch, fake_bin: dict[str, Any]) -> None:
     """Point PATH and fake toolchain env vars at the test shims."""
     for key, value in fake_bin["env"].items():
@@ -25,6 +46,9 @@ def apply_fake_env(monkeypatch, fake_bin: dict[str, Any]) -> None:
             monkeypatch.setenv(key, value)
     # CLI enforces root; e2e tests run unprivileged against fake tool shims.
     monkeypatch.setattr("os.geteuid", lambda: 0)
+    # No real block devices are touched by the fake toolchain.
+    monkeypatch.setattr("debknife.installer.require_block_device", lambda disk: None)
+    monkeypatch.setattr("debknife.cli.require_block_device", lambda disk: None)
 
 
 TOOLS = (
@@ -47,6 +71,16 @@ TOOLS = (
     "openssl",
     "systemctl",
 )
+
+
+@pytest.fixture(autouse=True)
+def _safe_proc_env(monkeypatch):
+    """Isolate tests from the host's real booted disk (e.g. /dev/sda)."""
+    monkeypatch.setenv(
+        "DEBKNIFE_MOUNTINFO",
+        "26 20 8:1 / / rw,relatime ext4 /dev/vdb2 rw,relatime\n",
+    )
+    monkeypatch.setenv("DEBKNIFE_CMDLINE", "BOOT_IMAGE=/vmlinuz root=/dev/vdb2 quiet")
 
 
 @pytest.fixture

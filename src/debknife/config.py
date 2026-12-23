@@ -35,6 +35,7 @@ class Config:
     image: str | None = None
     auto_install: bool = False
     reboot: bool = False
+    acknowledge_destructive: bool = False
 
     install_mode: str = "guided"
     disk: str | None = None
@@ -168,7 +169,7 @@ def parse_config_dict(data: dict[str, Any]) -> Config:
         raise ConfigError(f"unknown config keys: {', '.join(sorted(unknown))}")
     typed: dict[str, Any] = {}
     list_fields = {"kargs", "root_ssh_keys", "user_ssh_keys", "user_groups"}
-    bool_fields = {"auto_install", "reboot", "allow_unknown_image"}
+    bool_fields = {"auto_install", "reboot", "allow_unknown_image", "acknowledge_destructive"}
     str_fields = CONFIG_KEYS - list_fields - bool_fields - {"extra_etc_files"}
     for key, value in data.items():
         if key in str_fields and not isinstance(value, str):

@@ -13,10 +13,13 @@ from .config import Config
 from .image import ImageCheckError, ImageInspection
 from .installer import Installer, InstallError
 from .runner import CommandRunner, RunnerError, SubprocessRunner
+from .safety import SafetyError, check_target_disk
 from .screens import (
     PALETTE,
     FormScreen,
+    InstallLogScreen,
     button_row,
+    confirm_wipe_screen,
     disk_screen,
     drop_to_shell,
     image_screen,
@@ -29,6 +32,20 @@ from .screens import (
 )
 
 log = logging.getLogger("debknife.app")
+
+
+class _LogScreenHandler(logging.Handler):
+    """Feed debknife log lines into the TUI progress screen."""
+
+    def __init__(self, screen: InstallLogScreen, loop: urwid.MainLoop | None) -> None:
+        super().__init__(level=logging.INFO)
+        self.screen = screen
+        self.loop = loop
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.screen.append(self.format(record))
+        if self.loop is not None:
+            self.loop.draw_screen()
 
 
 class App:
@@ -53,6 +70,8 @@ class App:
         self.error = ""
         self.in_menu = True
         self.main_loop: urwid.MainLoop | None = None
+        self.log_screen: InstallLogScreen | None = None
+        self.install_handler: logging.Handler | None = None
 
         self.header = urwid.AttrMap(urwid.Text(""), "header")
         self.body: urwid.Widget = urwid.SolidFill(" ")
@@ -300,20 +319,53 @@ class App:
     def confirm_install(self) -> None:
         missing = self.config.ready()
         errors = self.config.validate()
-        if missing or errors:
-            self.open_menu(error="; ".join([*errors, *[f"missing {m}" for m in missing]]))
+        issues = check_target_disk(
+            self.config.disk or "", self.runner, extra_booted=self.installer._booted
+        )
+        if missing or errors or issues:
+            self.open_menu(error="; ".join([*errors, *[f"missing {m}" for m in missing], *issues]))
             return
+        if self.config.acknowledge_destructive:
+            self._perform_install()
+            return
+        self._set_body(
+            confirm_wipe_screen(
+                self.config.disk or "",
+                on_confirm=self._perform_install,
+                on_back=self._back,
+            ),
+            "Confirm disk wipe",
+        )
+
+    def _perform_install(self) -> None:
+        screen = InstallLogScreen("Installing debknife")
+        self.log_screen = screen
+        self._set_body(screen, "Installing")
+        root_log = logging.getLogger("debknife")
+        handler = _LogScreenHandler(screen, self.main_loop)
+        self.install_handler = handler
+        previous_level = root_log.level
+        root_log.setLevel(logging.INFO)
+        root_log.addHandler(handler)
         try:
+            screen.append("Checking image and preparing install plan...")
             self.inspection = self.installer.check_image(self.config, probe=True)
             plan = build_plan(self.config, self.inspection, uefi=self.uefi)
             log.info("starting install plan (%s): %d steps", plan.mode, len(plan.steps))
             self.installer.execute(plan, self.config)
-        except (ImageCheckError, InstallError, RunnerError, ValueError) as exc:
+        except (ImageCheckError, InstallError, RunnerError, SafetyError, ValueError) as exc:
             log.error("install failed: %s", exc)
+            self.error = str(exc)
             self.open_menu(error=str(exc))
             return
+        finally:
+            root_log.removeHandler(handler)
+            root_log.setLevel(previous_level)
+            self.install_handler = None
         image = self.inspection.ref.canonical if self.inspection else self.config.image
-        self.open_menu(f"Install complete for {image}. Remove installation media and reboot.")
+        self.message = f"Install complete for {image}. Remove installation media and reboot."
+        screen.append(self.message)
+        screen.append("Press Esc to return to the main menu.")
 
     def quit(self) -> None:
         raise urwid.ExitMainLoop()

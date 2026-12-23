@@ -15,6 +15,7 @@ from .config import Config, is_safe_etc_path
 from .disks import root_from_lsblk_json
 from .image import ImageInspection, inspect_image
 from .runner import CommandRunner, DryRunRunner, SubprocessRunner
+from .safety import SafetyError, check_target_disk, require_block_device
 
 log = logging.getLogger("debknife.installer")
 
@@ -212,9 +213,11 @@ class Installer:
         runner: CommandRunner | None = None,
         *,
         hasher: PasswordHasher | None = None,
+        booted: set[str] | None = None,
     ) -> None:
         self.runner = runner or SubprocessRunner()
         self._hasher = hasher
+        self._booted = booted
 
     def check_image(self, config: Config, *, probe: bool = True) -> ImageInspection:
         if not config.image:
@@ -231,6 +234,12 @@ class Installer:
 
     def execute(self, plan: InstallPlan, config: Config) -> None:
         """Run all plan steps and inject machine-local configuration."""
+        issues = check_target_disk(config.disk or "", self.runner, extra_booted=self._booted)
+        if issues:
+            raise SafetyError("; ".join(issues))
+        if not isinstance(self.runner, DryRunRunner) and config.disk:
+            require_block_device(config.disk)
+
         password_hash = config.user_password_hash
         if config.user_password and not password_hash:
             hasher = self._hasher or hasher_for(self.runner)

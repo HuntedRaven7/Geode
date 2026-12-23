@@ -34,6 +34,7 @@ addopts = "-ra --strict-markers"
 markers = [
   "e2e: end-to-end tests using a fake toolchain",
   "property: hypothesis property-based tests",
+  "integration: tests requiring real external binaries (e.g. skopeo) with a local OCI registry",
 ]
 filterwarnings = [
   "error::DeprecationWarning:debknife.*",

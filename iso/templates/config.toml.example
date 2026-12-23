@@ -8,6 +8,7 @@
 
 # Only used with --unattended:
 auto_install = false
+# acknowledge_destructive = false  # required for unattended disk wipe (booted media never allowed)
 # install_mode = "guided"   # or "manual" for custom partitioning
 # disk = "/dev/sda"
 # filesystem = ""           # empty = follow image's bootc install config
