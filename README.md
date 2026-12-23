@@ -14,14 +14,23 @@ insert container: ghcr.io/projectbluefin/dakota:stable
 2. **Image check** — `skopeo inspect` (with `--override-arch`/`--override-os`), then `podman pull` and a read-only filesystem probe for `/usr/bin/bootc`, UKIs, `/usr/lib/composefs/setup-root-conf.toml`, and ostree `prepare-root.conf`. The TUI displays the detected backend and digest. Architecture/OS mismatches and non-bootc images fail early with an actionable message.
 3. **Hybrid install path** (because `bootc install` must run inside the target container image):
    - *Guided* → `podman run --privileged … <image> bootc install to-disk --wipe`, letting the image choose filesystem/backend (ext4 is created with `-O verity` when needed).
-   - *Manual / passphrase LUKS* → debknife creates GPT/DPS partitions (ESP, optional `/boot`, root, optional `/home`), formats root (`ext4 -O verity`, XFS, BTRFS), sets up LUKS2, mounts everything, and calls `bootc install to-filesystem` with `--root-mount-spec` and `root=`/`rd.luks.uuid=` kernel args.
-4. **Machine-local config** — `bootc install mount --sysroot … --latest` exposes the installed deployment's writable `/etc` and `/var`; debknife writes hostname, locale, timezone, keymap, user account, groups, SSH keys, and any extra files, then runs `bootc install finalize`. OS rollback is handled by bootc deployments (no Timeshift/grub-btrfs on the read-only root).
+   - *Manual / passphrase LUKS* → debknife creates GPT/DPS partitions with a boot-stack-aware layout (2 GiB ESP for systemd-boot/UKI composefs images, ext4 `/boot` for GRUB2/XFS or LUKS, DPS-typed root), formats root (`ext4 -O verity`, XFS, BTRFS), sets up LUKS2, mounts everything, and calls `bootc install to-filesystem` with `--root-mount-spec` and `root=`/`rd.luks.uuid=` kernel args.
+   - *Offline* → with `offline = true` (or `--offline`), debknife validates a locally cached image (`podman image inspect`) or imports an `oci:`/`dir:`/`oci-archive:` image baked into the ISO via `skopeo copy`, with no network access.
+4. **Machine-local config** — `bootc install mount --sysroot … --latest` exposes the installed deployment's writable `/etc` and `/var` (the composefs-native `state/deploy/<HASH>` view, not ghost `$TARGET/etc`); debknife writes hostname, locale, timezone, keymap, user account, groups, SSH keys, live-session NetworkManager profiles (`copy_network_profiles = true`), and any extra files, then runs `bootc install finalize`. OS rollback is handled by bootc deployments (no Timeshift/grub-btrfs on the read-only root).
+
+## Safety
+
+- debknife refuses to overwrite any disk backing `/`, `/boot`, `/boot/efi`, the running live media, or the kernel `root=`/`live-media=` device. This guard cannot be disabled.
+- Interactive installs require typing the exact disk name before wiping, and show a live log of every command as it runs.
+- Unattended installs require both `--unattended` (or `auto_install = true`) and `acknowledge_destructive = true` (or `--acknowledge-destructive`).
+
+See [Quick start](docs/quickstart.md) and [Troubleshooting](docs/troubleshooting.md).
 
 ## Config reference
 
-See [`iso/templates/config.toml.example`](iso/templates/config.toml.example). Keys: `image`, `auto_install`, `reboot`, `install_mode`, `disk`, `filesystem`, `encryption`, `luks_passphrase`, `bootloader`, `hostname`, `locale`, `timezone`, `keymap`, `username`, `user_password`, `user_password_hash`, `user_ssh_keys`, `user_groups`, `root_ssh_keys`, `pull_secret`, `wifi_ssid`, `wifi_password`, `kargs`, `target_imgref`, `allow_unknown_image`, `extra_etc_files`.
+See [`iso/templates/config.toml.example`](iso/templates/config.toml.example). Keys: `image`, `auto_install`, `acknowledge_destructive`, `offline`, `copy_network_profiles`, `reboot`, `install_mode`, `disk`, `filesystem`, `encryption`, `luks_passphrase`, `bootloader`, `hostname`, `locale`, `timezone`, `keymap`, `username`, `user_password`, `user_password_hash`, `user_ssh_keys`, `user_groups`, `root_ssh_keys`, `pull_secret`, `wifi_ssid`, `wifi_password`, `kargs`, `target_imgref`, `allow_unknown_image`, `extra_etc_files`.
 
-Unattended installs are triggered explicitly with `--unattended` (or `auto_install = true` in config), never implicitly.
+Unattended installs are triggered explicitly with `--unattended` (or `auto_install = true` in config), never implicitly, and require `acknowledge_destructive = true`.
 
 ## User creation & credentials
 
@@ -46,15 +55,16 @@ debknife --dry-run --config my-config.toml
 
 ## Building the live ISO
 
-The ISO is Debian 13 `trixie` amd64 and gets `bootc`, `bootupd`, and the `composefs` backport from the signed [Gems APT repo](https://github.com/HuntedRaven7/Gems) (`https://quinn.tarxz.zip/gems`, `stable` suite). debknife itself is packaged in `debian/` and can be published in Gems too.
+The ISO is Debian 13 `trixie` amd64 and installs `debknife`, `bootc`, `bootupd`, and the `composefs` backport from the signed [Gems APT repo](https://github.com/HuntedRaven7/Gems) (`https://quinn.tarxz.zip/gems`, `stable` suite). This repo also keeps `debian/` packaging for Gems; use `DEBKNIFE_LOCAL_DEB=1` (or a path to a `.deb`) to test an unpublished build.
 
 ```sh
 sudo ./iso/build.sh                                  # no pinned image -> TUI prompts
 sudo DEBKNIFE_IMAGE=ghcr.io/projectbluefin/dakota:stable ./iso/build.sh
 sudo DEBKNIFE_CONFIG=/path/to/preseed.toml ./iso/build.sh
+sudo DEBKNIFE_LOCAL_DEB=1 ./iso/build.sh              # local package instead of Gems
 ```
 
-Upstream tool pins in `iso/versions.env` and Python/GitHub Actions dependencies are tracked by [Renovate](renovate.json5).
+Upstream tool pins in `iso/versions.env` and Python/GitHub Actions dependencies are tracked by [Renovate](renovate.json5). Version tags trigger `.github/workflows/release.yml`, which builds/publishes the `.deb`, live ISO, and `SHA256SUMS` as a GitHub Release.
 
 ## Development & testing
 
@@ -70,9 +80,11 @@ Test layers:
 | --- | --- | --- |
 | Unit | `tests/test_*.py` | config parsing/validation, ref parsing, backend detection, DPS layouts, command-plan generation, `/etc` injection |
 | Property-based (Hypothesis) | `tests/test_property.py` | injection safety, secret redaction in argv, idempotence, path-traversal safety, layout invariants |
-| End-to-end | `tests/e2e/` | full CLI + urwid TUI flows and injected deployment files against a fake external toolchain (`skopeo`, `podman`, `sfdisk`, `bootc`, …), plus ISO recipe checks |
+| End-to-end | `tests/e2e/` | full CLI + urwid TUI flows, injected deployment files, safety guards, and fault injection against a fake external toolchain (`skopeo`, `podman`, `sfdisk`, `bootc`, …), plus ISO recipe checks |
+| Integration | `tests/integration/` | real `skopeo` against an in-process OCI registry (`pytest -m integration`) |
+| Real VM (manual/CI opt-in) | `tests/e2e/vm_test.sh` | QEMU/KVM unattended install from a built ISO + first-boot SSH verification (`vm-e2e` label or `workflow_dispatch`) |
 
-No real disks or registries are touched by the test suite.
+Unit, property, e2e, and integration tests touch no real disks or external registries; only the opt-in VM test uses a scratch qcow2 disk.
 
 ## License
 

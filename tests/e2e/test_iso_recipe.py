@@ -16,7 +16,12 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def test_shell_scripts_syntax():
-    for script in (ROOT / "iso/build.sh", ROOT / "iso/hooks/10-gems-key.hook.chroot"):
+    for script in (
+        ROOT / "iso/build.sh",
+        ROOT / "iso/hooks/10-gems-key.hook.chroot",
+        ROOT / "tests/e2e/vm_test.sh",
+        ROOT / "tests/e2e/vm_verify.sh",
+    ):
         result = subprocess.run(["bash", "-n", str(script)], capture_output=True, text=True)
         assert result.returncode == 0, result.stderr
 
@@ -43,8 +48,12 @@ def test_iso_recipe_references_debian_13_and_gems():
     ):
         assert pkg in build
     assert "DEBKNIFE_IMAGE" in build
+    assert "DEBKNIFE_LOCAL_DEB" in build
+    assert "DEBKNIFE_OFFLINE_IMAGE" in build
+    assert 'packages="debknife bootc' in build
     assert "/etc/debknife/config.toml" in build
     assert "debknife" in control and "python3-urwid" in control
+    assert "pybuild-plugin-pyproject" in control
 
 
 def test_example_config_parses_and_example_image_is_valid():
@@ -62,5 +71,7 @@ def test_renovate_and_ci_config():
         assert manager in renovate
     assert "iso/versions" in renovate
     ci = (ROOT / ".github/workflows/ci.yml").read_text()
-    for step in ("ruff check", "pytest", "hypothesis", "e2e", "property"):
+    for step in ("ruff check", "pytest", "hypothesis", "e2e", "property", "integration", "vm-e2e"):
         assert step in ci
+    release = (ROOT / ".github/workflows/release.yml").read_text()
+    assert "SHA256SUMS" in release and "tags: ['v*']" in release

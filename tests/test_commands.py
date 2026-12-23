@@ -3,8 +3,16 @@ from __future__ import annotations
 import pytest
 
 from conftest import VALID_KEY
-from debknife.commands import BOOTC_CONTAINER_ARGS, build_plan, dedup_keys
+from debknife.commands import (
+    BOOTC_CONTAINER_ARGS,
+    OFFLINE_TAG,
+    boot_stack,
+    build_plan,
+    dedup_keys,
+    image_source_steps,
+)
 from debknife.config import Config
+from debknife.image import ImageInspection, ImageMarkers, parse_image_ref
 from debknife.installer import InstallError, resolve_argv
 
 
@@ -90,6 +98,67 @@ def test_dedup_keys():
 def test_no_image_raises():
     with pytest.raises(ValueError, match="no image"):
         build_plan(Config(image=None, disk="/dev/sda"))
+
+
+def test_boot_stack_dakota_composefs_2g_esp(valid_config):
+    valid_config.install_mode = "manual"
+    valid_config.filesystem = "btrfs"
+    inspection = ImageInspection(
+        ref=parse_image_ref(valid_config.image), markers=ImageMarkers(has_uki=True)
+    )
+    assert boot_stack(valid_config, inspection) == ("systemd-boot", "2G", False)
+    plan = build_plan(valid_config, inspection)
+    assert plan.layout is not None
+    assert plan.layout.partitions[0].size == "2G"
+    assert [p.name for p in plan.layout.partitions] == ["esp", "root"]
+    assert not any(s.name == "format-boot" for s in plan.steps)
+
+
+def test_boot_stack_grub2_xfs_separate_ext4_boot(valid_config):
+    valid_config.install_mode = "manual"
+    valid_config.filesystem = "xfs"
+    assert boot_stack(valid_config) == ("grub2", "512M", True)
+    plan = build_plan(valid_config)
+    assert plan.layout is not None
+    assert plan.layout.partitions[0].size == "512M"
+    assert [p.name for p in plan.layout.partitions] == ["esp", "boot", "root"]
+    assert step(plan, "format-boot").argv[:4] == ("mkfs.ext4", "-O", "verity", "-F")
+    assert "--boot-mount-spec=UUID=${BOOT_UUID}" in step(plan, "bootc-install").argv
+
+
+def test_offline_cached_registry_image(valid_config):
+    valid_config.offline = True
+    steps, image, day2 = image_source_steps(valid_config, parse_image_ref(valid_config.image))
+    assert [s.name for s in steps] == ["check-local-image"]
+    assert steps[0].argv == ("podman", "image", "exists", valid_config.image)
+    assert image == valid_config.image and day2 is None
+    plan = build_plan(valid_config)
+    assert plan.steps[0].name == "check-local-image"
+    assert not any(s.name == "pull" for s in plan.steps)
+
+
+def test_offline_local_oci_image(valid_config):
+    cfg = Config(
+        image="oci:/opt/debknife/image:latest",
+        disk="/dev/sda",
+        root_ssh_keys=[VALID_KEY],
+        target_imgref="ghcr.io/projectbluefin/dakota:stable",
+    )
+    steps, image, day2 = image_source_steps(cfg, parse_image_ref(cfg.image))
+    assert [s.name for s in steps] == ["import-local-image"]
+    assert steps[0].argv == (
+        "skopeo",
+        "copy",
+        "oci:/opt/debknife/image:latest",
+        f"containers-storage:{OFFLINE_TAG}",
+    )
+    assert image == OFFLINE_TAG
+    assert day2 == "ghcr.io/projectbluefin/dakota:stable"
+    plan = build_plan(cfg)
+    assert (
+        "--target-imgref=ghcr.io/projectbluefin/dakota:stable" in step(plan, "bootc-install").argv
+    )
+    assert OFFLINE_TAG in step(plan, "bootc-install").argv
 
 
 def test_resolve_argv_rejects_unresolved_placeholders():

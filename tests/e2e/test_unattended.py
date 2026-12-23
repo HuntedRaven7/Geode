@@ -2,29 +2,12 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 
-from conftest import HASH, VALID_KEY, apply_fake_env
+from conftest import HASH, VALID_KEY, apply_fake_env, write_config
 from debknife import cli
 
 pytestmark = pytest.mark.e2e
-
-
-def write_config(path: Path, **extra) -> Path:
-    lines = [
-        'image = "ghcr.io/projectbluefin/dakota:stable"',
-        'disk = "/dev/sda"',
-        f'root_ssh_keys = ["{VALID_KEY}"]',
-        'hostname = "dakota-box"',
-        'username = "alice"',
-        f'user_password_hash = "{HASH}"',
-        f'user_ssh_keys = ["{VALID_KEY}"]',
-    ]
-    lines.extend(f"{k} = {v!r}" for k, v in extra.items() if isinstance(v, str))
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    return path
 
 
 def test_unattended_guided_install(monkeypatch, tmp_path, fake_bin, tool_calls):
@@ -101,6 +84,50 @@ def test_incomplete_unattended_config_returns_2(monkeypatch, tmp_path, fake_bin)
     cfg = tmp_path / "empty.toml"
     cfg.write_text("# image intentionally unset\n", encoding="utf-8")
     assert cli.main(["--config", str(cfg), "--unattended"]) == 2
+
+
+def test_offline_oci_install_and_wifi_profiles(monkeypatch, tmp_path, fake_bin, tool_calls):
+    apply_fake_env(monkeypatch, fake_bin)
+    nm_dir = tmp_path / "nm"
+    nm_dir.mkdir()
+    (nm_dir / "MyWifi.nmconnection").write_text("[connection]\nid=MyWifi\n", encoding="utf-8")
+    monkeypatch.setenv("DEBKNIFE_NM_CONNECTIONS", str(nm_dir))
+    cfg = tmp_path / "offline.toml"
+    cfg.write_text(
+        'image = "oci:/opt/debknife/image:latest"\n'
+        'target_imgref = "ghcr.io/projectbluefin/dakota:stable"\n'
+        'disk = "/dev/sda"\n'
+        "acknowledge_destructive = true\n"
+        "offline = true\n"
+        f'root_ssh_keys = ["{VALID_KEY}"]\n',
+        encoding="utf-8",
+    )
+    assert cli.main(["--config", str(cfg), "--unattended"]) == 0
+    calls = tool_calls()
+    assert any(
+        c["tool"] == "skopeo"
+        and c["argv"][:1] == ["copy"]
+        and "containers-storage:localhost/debknife/offline:latest" in c["argv"]
+        for c in calls
+    )
+    assert not any(c["tool"] == "podman" and c["argv"][:1] == ["pull"] for c in calls)
+    bootc = next(" ".join(c["argv"]) for c in calls if "to-disk" in c["argv"])
+    assert "localhost/debknife/offline:latest" in bootc
+    assert "--target-imgref=ghcr.io/projectbluefin/dakota:stable" in bootc
+    deploy = fake_bin["capture"] / "deployment"
+    assert (deploy / "etc/NetworkManager/system-connections/MyWifi.nmconnection").read_text() == (
+        "[connection]\nid=MyWifi\n"
+    )
+
+
+def test_offline_cached_image_check(monkeypatch, tmp_path, fake_bin, tool_calls):
+    apply_fake_env(monkeypatch, fake_bin)
+    cfg = write_config(tmp_path / "cached.toml", offline=True)
+    assert cli.main(["--config", str(cfg), "--unattended"]) == 0
+    calls = tool_calls()
+    assert any(c["tool"] == "podman" and c["argv"][:2] == ["image", "inspect"] for c in calls)
+    assert not any(c["tool"] == "skopeo" for c in calls)
+    assert not any(c["tool"] == "podman" and c["argv"][:1] == ["pull"] for c in calls)
 
 
 def test_arch_mismatch_fails_early(monkeypatch, tmp_path, fake_bin):

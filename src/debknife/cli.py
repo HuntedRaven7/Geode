@@ -16,6 +16,7 @@ from .config import Config, ConfigError, load_config
 from .image import ImageCheckError
 from .installer import Installer, InstallError
 from .runner import DryRunRunner, RunnerError, SubprocessRunner
+from .safety import SafetyError, check_target_disk, require_block_device
 
 log = logging.getLogger("debknife")
 
@@ -41,6 +42,16 @@ def parser() -> argparse.ArgumentParser:
     )
     p.add_argument(
         "--no-probe", action="store_true", help="Skip probing the image for bootc markers"
+    )
+    p.add_argument(
+        "--offline",
+        action="store_true",
+        help="Install from a locally cached image or OCI store without network access",
+    )
+    p.add_argument(
+        "--acknowledge-destructive",
+        action="store_true",
+        help="Confirm disk wipe in unattended mode (never bypasses booted-media guard)",
     )
     p.add_argument("--log-file", metavar="PATH", help="Also write logs to PATH")
     return p
@@ -77,6 +88,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         overrides["image"] = args.image
     if args.disk is not None:
         overrides["disk"] = args.disk
+    if args.acknowledge_destructive:
+        overrides["acknowledge_destructive"] = True
+    if args.offline:
+        overrides["offline"] = True
     paths: Sequence[str] = args.config or (
         "/etc/debknife/config.toml",
         "/live/debknife/config.toml",
@@ -96,10 +111,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         log.error("debknife must be run as root (from the Debian live ISO)")
         return 1
 
-    if not dry and os.environ.get("DEBKNIFE_SKIP_NETWORK_WAIT") != "1":
+    if not dry and not config.offline and os.environ.get("DEBKNIFE_SKIP_NETWORK_WAIT") != "1":
         assert isinstance(runner, SubprocessRunner)
         if not wait_for_network(runner):
             log.warning("network may not be connected yet; registry access could fail")
+
+    safety_issues = check_target_disk(config.disk, runner) if config.disk else []
+    if safety_issues:
+        log.error("unsafe target: %s", "; ".join(safety_issues))
+        return 1
 
     if args.print_plan:
         try:
@@ -121,9 +141,17 @@ def main(argv: Sequence[str] | None = None) -> int:
                 "incomplete config: %s", "; ".join([*errors, *[f"missing {m}" for m in missing]])
             )
             return 2
+        if not config.acknowledge_destructive and not dry:
+            log.error(
+                "unattended disk wipe requires acknowledge_destructive = true in config "
+                "or --acknowledge-destructive"
+            )
+            return 2
+        if not dry:
+            require_block_device(config.disk or "")
         try:
             installer.run(config, probe=not args.no_probe)
-        except (ImageCheckError, InstallError, RunnerError, ValueError) as exc:
+        except (ImageCheckError, InstallError, RunnerError, SafetyError, ValueError) as exc:
             log.error("install failed: %s", exc)
             return 1
         log.info("install complete; remove installation media and reboot")
@@ -136,7 +164,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             # No external commands at all: validate syntax and print the planned steps.
             plan = build_plan(config, uefi=os.path.isdir("/sys/firmware/efi"))
             installer.execute(plan, config)
-        except (ImageCheckError, InstallError, RunnerError, ValueError) as exc:
+        except (ImageCheckError, InstallError, RunnerError, SafetyError, ValueError) as exc:
             log.error("dry-run failed: %s", exc)
             return 1
         return 0

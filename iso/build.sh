@@ -11,6 +11,11 @@ source "$ISO_DIR/versions.env"
 
 DEBKNIFE_IMAGE="${DEBKNIFE_IMAGE:-}"
 DEBKNIFE_CONFIG="${DEBKNIFE_CONFIG:-}"
+# Optional local OCI layout directory to bake into the ISO for offline installs.
+DEBKNIFE_OFFLINE_IMAGE="${DEBKNIFE_OFFLINE_IMAGE:-}"
+# By default install debknife from Gems. Set DEBKNIFE_LOCAL_DEB=1 to build the
+# .deb from this checkout, or point it at an existing .deb for local testing.
+DEBKNIFE_LOCAL_DEB="${DEBKNIFE_LOCAL_DEB:-}"
 
 need() {
   command -v "$1" >/dev/null 2>&1 || { echo "missing required build tool: $1" >&2; exit 1; }
@@ -18,17 +23,12 @@ need() {
 
 main() {
   [[ $EUID -eq 0 ]] || { echo "iso/build.sh must run as root (live-build needs root)" >&2; exit 1; }
-  for tool in lb debootstrap dpkg-buildpackage gpg curl python3 sed sha256sum; do
+  for tool in lb debootstrap gpg curl python3 sed sha256sum; do
     need "$tool"
   done
 
   mkdir -p "$BUILD_DIR/artifacts"
-  echo "==> Building debknife Debian package"
-  (
-    cd "$ROOT"
-    dpkg-buildpackage -us -uc -b -d
-    mv "$ROOT"/../debknife_*.deb "$BUILD_DIR/artifacts/"
-  )
+  local packages="debknife bootc bootupd podman skopeo python3-urwid openssl cryptsetup-bin util-linux systemd NetworkManager sudo openssh-client gpg curl"
 
   echo "==> Configuring live-build ($DEBIAN_SUITE, amd64, Gems: $GEMS_REPO_URL)"
   rm -rf "$CONFIG_DIR" "$BUILD_DIR/chroot" "$BUILD_DIR/binary"
@@ -48,7 +48,16 @@ main() {
   cp "$ISO_DIR/templates/config.toml.example" \
     "$CONFIG_DIR/includes.chroot/etc/debknife/config.toml.example"
 
-  if [[ -n "$DEBKNIFE_CONFIG" ]]; then
+  if [[ -n "$DEBKNIFE_OFFLINE_IMAGE" ]]; then
+    [[ -d "$DEBKNIFE_OFFLINE_IMAGE" ]] || {
+      echo "offline OCI image directory not found: $DEBKNIFE_OFFLINE_IMAGE" >&2; exit 1;
+    }
+    echo "==> Baking offline OCI image from $DEBKNIFE_OFFLINE_IMAGE"
+    mkdir -p "$CONFIG_DIR/includes.chroot/opt/debknife/image"
+    cp -a "$DEBKNIFE_OFFLINE_IMAGE/." "$CONFIG_DIR/includes.chroot/opt/debknife/image/"
+    printf 'image = "oci:/opt/debknife/image:latest"\noffline = true\n' \
+      > "$CONFIG_DIR/includes.chroot/etc/debknife/config.toml"
+  elif [[ -n "$DEBKNIFE_CONFIG" ]]; then
     cp "$DEBKNIFE_CONFIG" "$CONFIG_DIR/includes.chroot/etc/debknife/config.toml"
   elif [[ -n "$DEBKNIFE_IMAGE" ]]; then
     printf 'image = "%s"\n' "$DEBKNIFE_IMAGE" \
@@ -69,6 +78,23 @@ main() {
   cp "$ISO_DIR/hooks/10-gems-key.hook.chroot" "$CONFIG_DIR/hooks/live/"
   chmod +x "$CONFIG_DIR/hooks/live/10-gems-key.hook.chroot"
 
+  if [[ -n "$DEBKNIFE_LOCAL_DEB" ]]; then
+    packages="${packages/debknife /}"
+    mkdir -p "$CONFIG_DIR/packages.chroot"
+    if [[ "$DEBKNIFE_LOCAL_DEB" == "1" ]]; then
+      need dpkg-buildpackage
+      echo "==> Building local debknife Debian package"
+      (cd "$ROOT" && dpkg-buildpackage -us -uc -b -d)
+      cp "$ROOT"/../debknife_*.deb "$BUILD_DIR/artifacts/"
+      cp "$BUILD_DIR/artifacts"/debknife_*.deb "$CONFIG_DIR/packages.chroot/"
+    else
+      [[ -f "$DEBKNIFE_LOCAL_DEB" ]] || { echo "missing .deb: $DEBKNIFE_LOCAL_DEB" >&2; exit 1; }
+      cp "$DEBKNIFE_LOCAL_DEB" "$CONFIG_DIR/packages.chroot/"
+    fi
+  else
+    echo "==> Using debknife from Gems ($GEMS_REPO_URL $GEMS_SUITE)"
+  fi
+
   lb config \
     --distribution "$DEBIAN_SUITE" \
     --architectures amd64 \
@@ -77,23 +103,23 @@ main() {
     --bootappend-live "boot=live components quiet" \
     --apt-source-archives false \
     --cache-packages true \
-    --packages "bootc bootupd podman skopeo python3-urwid openssl cryptsetup-bin util-linux systemd NetworkManager sudo openssh-client gpg curl" \
+    --packages "$packages" \
     --package-lists "none" \
     --firmware-chroot false
-
-  mkdir -p "$CONFIG_DIR/packages.chroot"
-  cp "$BUILD_DIR/artifacts"/debknife_*.deb "$CONFIG_DIR/packages.chroot/"
 
   echo "==> Running lb build"
   (cd "$BUILD_DIR" && lb build)
 
   local iso="$BUILD_DIR/live-image-amd64.hybrid.iso"
   [[ -f "$iso" ]] || { echo "live-build did not produce $iso" >&2; exit 1; }
-  local out="$BUILD_DIR/debknife-${DEBKNIFE_IMAGE##*/}-${DEBIAN_SUITE}.iso"
+  local suffix=""
+  [[ -n "$DEBKNIFE_IMAGE" ]] && suffix="-${DEBKNIFE_IMAGE##*/}"
+  local out="$BUILD_DIR/debknife${suffix}-${DEBIAN_SUITE}.iso"
   mv "$iso" "$out"
   sha256sum "$out" > "$out.sha256"
   echo "==> Built $out (bootc >= $BOOTC_VERSION, bootupd >= $BOOTUPD_VERSION)"
-  echo "    Override pinned image with: DEBKNIFE_IMAGE=ghcr.io/projectbluefin/dakota:stable ./iso/build.sh"
+  echo "    Pin an image with: DEBKNIFE_IMAGE=ghcr.io/projectbluefin/dakota:stable ./iso/build.sh"
+  echo "    Use a local deb with: DEBKNIFE_LOCAL_DEB=1 ./iso/build.sh"
 }
 
 main "$@"
