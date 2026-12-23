@@ -41,7 +41,7 @@ def test_iso_recipe_references_debian_13_and_gems():
     assert "--mode debian" in build
     assert "--security false" in build
     assert "--firmware-chroot false" in build
-    assert "$CONFIG_DIR/apt/apt.conf" in build
+    assert "--apt-options" in build
     assert 'cd "$BUILD_DIR"' in build
     for pkg in (
         "bootc",
