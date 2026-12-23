@@ -120,6 +120,8 @@ main() {
       --binary-images iso-hybrid \
       --initsystem systemd \
       --security false \
+      --firmware-chroot false \
+      --firmware-binary false \
       --bootappend-live "boot=live components quiet"
     echo "==> Running lb build"
     lb build

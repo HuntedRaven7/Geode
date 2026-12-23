@@ -40,6 +40,7 @@ def test_iso_recipe_references_debian_13_and_gems():
     assert "$CONFIG_DIR/package-lists/debknife.list.chroot" in build
     assert "--mode debian" in build
     assert "--security false" in build
+    assert "--firmware-chroot false" in build
     assert "$CONFIG_DIR/apt/apt.conf" in build
     assert 'cd "$BUILD_DIR"' in build
     for pkg in (
