@@ -1,6 +1,6 @@
 # Quick start
 
-debknife ships as a Debian 13 `trixie` amd64 live ISO with `bootc`, `bootupd`, `podman`, `skopeo`, and `debknife` installed from the signed [Gems APT repo](https://github.com/HuntedRaven7/Gems).
+debknife ships as a Debian 13 `trixie` amd64 live ISO with `bootc`, `bootupd`, `podman`, `skopeo`, and `debknife` installed from the signed [Gems APT repo](https://github.com/HuntedRaven7/Gems). The installer itself can put any bootc-compatible image on disk (Debian, Fedora/Bluefin, Arch/blueprint, …); see [Image compatibility](image-compatibility.md).
 
 ## 1. Build or download the ISO
 

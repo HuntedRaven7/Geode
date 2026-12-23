@@ -2,7 +2,7 @@
 
 An archinstall-style terminal installer for **bootc composefs** systems, built on Debian 13 and modeled after [butterknife](https://justaguy.dev/drew/butterknife).
 
-Boot a Debian 13 live ISO, pick a disk, optionally enter any bootc-compatible container reference, and reboot into the installed image. debknife checks the image before installing it, lets bootc choose the storage backend (composefs or ostree) based on the image, and injects machine-local `/etc` configuration before first boot.
+Boot a Debian 13 live ISO, pick a disk, optionally enter any bootc-compatible container reference (Debian, Fedora/Bluefin/Dakota, Arch/blueprint, …), and reboot into the installed image. debknife checks the image before installing it, lets bootc choose the storage backend (composefs or ostree) based on the image, and injects machine-local `/etc` configuration before first boot.
 
 ```
 insert container: ghcr.io/projectbluefin/dakota:stable
@@ -24,7 +24,7 @@ insert container: ghcr.io/projectbluefin/dakota:stable
 - Interactive installs require typing the exact disk name before wiping, and show a live log of every command as it runs.
 - Unattended installs require both `--unattended` (or `auto_install = true`) and `acknowledge_destructive = true` (or `--acknowledge-destructive`).
 
-See [Quick start](docs/quickstart.md) and [Troubleshooting](docs/troubleshooting.md).
+See [Quick start](docs/quickstart.md), [Image compatibility](docs/image-compatibility.md), and [Troubleshooting](docs/troubleshooting.md).
 
 ## Config reference
 
