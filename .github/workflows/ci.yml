@@ -131,11 +131,11 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
-      - name: Install QEMU/KVM and live-build toolchain
+      - name: Install QEMU/KVM and podman
         run: |
           sudo apt-get update
           sudo apt-get install -y qemu-system-x86_64 qemu-utils openssh-client \
-            openssl live-build debootstrap binutils dpkg-dev gnupg curl python3
+            openssl podman
           test -e /dev/kvm || { echo "ERROR: /dev/kvm unavailable on this runner" >&2; exit 1; }
       - name: Build ISO and run real VM install + first-boot checks
         run: sudo ./tests/e2e/vm_test.sh --build --image ghcr.io/projectbluefin/dakota:stable
@@ -146,14 +146,13 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
-      - name: Install live-build toolchain
+      - name: Install podman
         run: |
           sudo apt-get update
-          sudo apt-get install -y live-build debootstrap binutils \
-            dpkg-dev gnupg curl python3
+          sudo apt-get install -y podman
       - name: Build Debian 13 live ISO
         run: |
-          sudo env DEBKNIFE_IMAGE="${{ inputs.image }}" ./iso/build.sh
+          env DEBKNIFE_IMAGE="${{ inputs.image }}" ./iso/build.sh
       - uses: actions/upload-artifact@v4
         with:
           name: debknife-iso

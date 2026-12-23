@@ -33,14 +33,13 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
-      - name: Install live-build toolchain
+      - name: Install podman
         run: |
           sudo apt-get update
-          sudo apt-get install -y live-build debootstrap binutils \
-            dpkg-dev gnupg curl python3
+          sudo apt-get install -y podman
       - name: Build Debian 13 live ISO
         run: |
-          sudo env DEBKNIFE_IMAGE="${{ vars.DEBKNIFE_DEFAULT_IMAGE }}" ./iso/build.sh
+          env DEBKNIFE_IMAGE="${{ vars.DEBKNIFE_DEFAULT_IMAGE }}" ./iso/build.sh
           mkdir -p artifacts
           cp iso/build/*.iso iso/build/*.sha256 artifacts/
       - uses: actions/upload-artifact@v4
