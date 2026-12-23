@@ -30,7 +30,7 @@ main() {
 
   local packages=(
     debknife bootc bootupd podman skopeo python3-urwid openssl ca-certificates
-    cryptsetup-bin util-linux systemd NetworkManager sudo openssh-client gpg curl
+    cryptsetup-bin util-linux systemd network-manager sudo openssh-client gpg curl
   )
 
   echo "==> Configuring live-build ($DEBIAN_SUITE, amd64, Gems: $GEMS_REPO_URL)"
