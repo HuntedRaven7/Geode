@@ -75,12 +75,13 @@ TOOLS = (
 
 @pytest.fixture(autouse=True)
 def _safe_proc_env(monkeypatch):
-    """Isolate tests from the host's real booted disk (e.g. /dev/sda)."""
+    """Isolate tests from the host's real booted disk and block devices."""
     monkeypatch.setenv(
         "DEBKNIFE_MOUNTINFO",
         "26 20 8:1 / / rw,relatime ext4 /dev/vdb2 rw,relatime\n",
     )
     monkeypatch.setenv("DEBKNIFE_CMDLINE", "BOOT_IMAGE=/vmlinuz root=/dev/vdb2 quiet")
+    monkeypatch.setattr("debknife.installer.require_block_device", lambda disk: None)
 
 
 @pytest.fixture
