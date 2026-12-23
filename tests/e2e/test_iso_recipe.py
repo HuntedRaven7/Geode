@@ -18,7 +18,6 @@ ROOT = Path(__file__).resolve().parents[2]
 def test_shell_scripts_syntax():
     for script in (
         ROOT / "iso/build.sh",
-        ROOT / "iso/hooks/10-gems-key.hook.chroot",
         ROOT / "tests/e2e/vm_test.sh",
         ROOT / "tests/e2e/vm_verify.sh",
     ):
@@ -36,7 +35,9 @@ def test_iso_recipe_references_debian_13_and_gems():
     assert "GEMS_SUITE=stable" in versions
     assert 'GEMS_REPO_URL="https://quinn.tarxz.zip/gems"' in versions
     assert "@GEMS_REPO_URL@ @GEMS_SUITE@ main" in gems_list
-    assert "signed-by=/etc/apt/keyrings/gems.gpg" in gems_list
+    assert "$CONFIG_DIR/archives/gems.list.chroot" in build
+    assert "$CONFIG_DIR/archives/gems.key.chroot" in build
+    assert "$CONFIG_DIR/package-lists/debknife.list.chroot" in build
     for pkg in (
         "bootc",
         "bootupd",
@@ -50,7 +51,7 @@ def test_iso_recipe_references_debian_13_and_gems():
     assert "DEBKNIFE_IMAGE" in build
     assert "DEBKNIFE_LOCAL_DEB" in build
     assert "DEBKNIFE_OFFLINE_IMAGE" in build
-    assert 'packages="debknife bootc' in build
+    assert "local packages=(\n    debknife bootc" in build
     assert "/etc/debknife/config.toml" in build
     assert "debknife" in control and "python3-urwid" in control
     assert "pybuild-plugin-pyproject" in control

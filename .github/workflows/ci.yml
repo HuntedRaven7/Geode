@@ -46,7 +46,6 @@ jobs:
           bash -n iso/build.sh
           bash -n tests/e2e/vm_test.sh
           bash -n tests/e2e/vm_verify.sh
-          sh -n iso/hooks/10-gems-key.hook.chroot
           sudo apt-get update && sudo apt-get install -y shellcheck
           shellcheck -x -P iso -s bash iso/build.sh
           shellcheck -s bash tests/e2e/vm_test.sh
