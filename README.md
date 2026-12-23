@@ -1,4 +1,4 @@
-# debknife 🔪
+# debknife
 
 An archinstall-style terminal installer for **bootc composefs** systems, built on Debian 13 and modeled after [butterknife](https://justaguy.dev/drew/butterknife).
 

@@ -5,7 +5,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ISO_DIR="$ROOT/iso"
 BUILD_DIR="$ISO_DIR/build"
-CONFIG_DIR="$ISO_DIR/config"
+# live-build always reads <cwd>/config, so build config lives inside BUILD_DIR.
+CONFIG_DIR="$BUILD_DIR/config"
 # shellcheck source=versions.env
 source "$ISO_DIR/versions.env"
 
@@ -27,14 +28,14 @@ main() {
     need "$tool"
   done
 
-  mkdir -p "$BUILD_DIR/artifacts"
   local packages=(
     debknife bootc bootupd podman skopeo python3-urwid openssl
     cryptsetup-bin util-linux systemd NetworkManager sudo openssh-client gpg curl
   )
 
   echo "==> Configuring live-build ($DEBIAN_SUITE, amd64, Gems: $GEMS_REPO_URL)"
-  rm -rf "$CONFIG_DIR" "$BUILD_DIR/chroot" "$BUILD_DIR/binary"
+  rm -rf "$BUILD_DIR"
+  mkdir -p "$BUILD_DIR/artifacts"
   mkdir -p "$CONFIG_DIR/archives" \
            "$CONFIG_DIR/package-lists" \
            "$CONFIG_DIR/includes.chroot/etc/debknife" \
@@ -96,15 +97,18 @@ main() {
 
   printf '%s\n' "${packages[@]}" > "$CONFIG_DIR/package-lists/debknife.list.chroot"
 
-  lb config \
-    --distribution "$DEBIAN_SUITE" \
-    --architectures amd64 \
-    --binary-images iso-hybrid \
-    --initsystem systemd \
-    --bootappend-live "boot=live components quiet"
-
-  echo "==> Running lb build"
-  (cd "$BUILD_DIR" && lb build)
+  (
+    cd "$BUILD_DIR"
+    lb config \
+      --mode debian \
+      --distribution "$DEBIAN_SUITE" \
+      --architectures amd64 \
+      --binary-images iso-hybrid \
+      --initsystem systemd \
+      --bootappend-live "boot=live components quiet"
+    echo "==> Running lb build"
+    lb build
+  )
 
   local iso="$BUILD_DIR/live-image-amd64.hybrid.iso"
   [[ -f "$iso" ]] || { echo "live-build did not produce $iso" >&2; exit 1; }
