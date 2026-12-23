@@ -77,7 +77,7 @@ jobs:
           cache-dependency-path: pyproject.toml
       - run: python -m pip install -e '.[dev]'
       - name: Run unit, property-based, and e2e tests with coverage
-        run: pytest --cov=debknife --cov-report=term-missing --cov-report=xml
+        run: pytest --cov=geode --cov-report=term-missing --cov-report=xml
       - name: Re-run Hypothesis properties with fixed seed
         run: pytest -m property --hypothesis-seed=0 -q
       - uses: actions/upload-artifact@v4
@@ -115,13 +115,13 @@ jobs:
         run: |
           dpkg-buildpackage -us -uc -b
           mkdir -p artifacts
-          cp ../debknife_*.deb artifacts/
+          cp ../geode_*.deb artifacts/
       - name: Verify package contents
-        run: dpkg-deb -c artifacts/debknife_*.deb
+        run: dpkg-deb -c artifacts/geode_*.deb
       - uses: actions/upload-artifact@v4
         with:
-          name: debknife-deb
-          path: artifacts/debknife_*.deb
+          name: geode-deb
+          path: artifacts/geode_*.deb
 
   vm-e2e:
     if: >-
@@ -152,10 +152,10 @@ jobs:
           sudo apt-get install -y podman
       - name: Build Debian 13 live ISO
         run: |
-          env DEBKNIFE_IMAGE="${{ inputs.image }}" ./iso/build.sh
+          env GEODE_IMAGE="${{ inputs.image }}" ./iso/build.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: debknife-iso
+          name: geode-iso
           path: |
             iso/build/*.iso
             iso/build/*.sha256

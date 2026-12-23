@@ -90,14 +90,14 @@ def booted_disks(
 ) -> set[str]:
     """Return the set of base disks backing the running/live system."""
     if mountinfo is None:
-        mountinfo = os.environ.get("DEBKNIFE_MOUNTINFO")
+        mountinfo = os.environ.get("GEODE_MOUNTINFO")
         if mountinfo is None:
             try:
                 mountinfo = Path("/proc/self/mountinfo").read_text(encoding="utf-8")
             except OSError:
                 mountinfo = ""
     if cmdline is None:
-        cmdline = os.environ.get("DEBKNIFE_CMDLINE")
+        cmdline = os.environ.get("GEODE_CMDLINE")
         if cmdline is None:
             try:
                 cmdline = Path("/proc/cmdline").read_text(encoding="utf-8")

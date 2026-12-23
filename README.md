@@ -1,8 +1,8 @@
-# debknife
+# Geode
 
 An archinstall-style terminal installer for **bootc composefs** systems, built on Debian 13 and modeled after [butterknife](https://justaguy.dev/drew/butterknife).
 
-Boot a Debian 13 live ISO, pick a disk, optionally enter any bootc-compatible container reference (Debian, Fedora/Bluefin/Dakota, Arch/blueprint, …), and reboot into the installed image. debknife checks the image before installing it, lets bootc choose the storage backend (composefs or ostree) based on the image, and injects machine-local `/etc` configuration before first boot.
+Boot a Debian 13 live ISO, pick a disk, optionally enter any bootc-compatible container reference (Debian, Fedora/Bluefin/Dakota, Arch/blueprint, …), and reboot into the installed image. Geode checks the image before installing it, lets bootc choose the storage backend (composefs or ostree) based on the image, and injects machine-local `/etc` configuration before first boot.
 
 ```
 insert container: ghcr.io/projectbluefin/dakota:stable
@@ -10,17 +10,17 @@ insert container: ghcr.io/projectbluefin/dakota:stable
 
 ## How it works
 
-1. **Config** — `/etc/debknife/config.toml` is baked into the ISO; `/live/debknife/config.toml` overrides it on booted media. If `image` is defined there, the image prompt is skipped and that image is used directly. If `image` is unset, the TUI shows `insert container: `.
+1. **Config** — `/etc/geode/config.toml` is baked into the ISO; `/live/geode/config.toml` overrides it on booted media. If `image` is defined there, the image prompt is skipped and that image is used directly. If `image` is unset, the TUI shows `insert container: `.
 2. **Image check** — `skopeo inspect` (with `--override-arch`/`--override-os`), then `podman pull` and a read-only filesystem probe for `/usr/bin/bootc`, UKIs, `/usr/lib/composefs/setup-root-conf.toml`, and ostree `prepare-root.conf`. The TUI displays the detected backend and digest. Architecture/OS mismatches and non-bootc images fail early with an actionable message.
 3. **Hybrid install path** (because `bootc install` must run inside the target container image):
    - *Guided* → `podman run --privileged … <image> bootc install to-disk --wipe`, letting the image choose filesystem/backend (ext4 is created with `-O verity` when needed).
-   - *Manual / passphrase LUKS* → debknife creates GPT/DPS partitions with a boot-stack-aware layout (2 GiB ESP for systemd-boot/UKI composefs images, ext4 `/boot` for GRUB2/XFS or LUKS, DPS-typed root), formats root (`ext4 -O verity`, XFS, BTRFS), sets up LUKS2, mounts everything, and calls `bootc install to-filesystem` with `--root-mount-spec` and `root=`/`rd.luks.uuid=` kernel args.
-   - *Offline* → with `offline = true` (or `--offline`), debknife validates a locally cached image (`podman image inspect`) or imports an `oci:`/`dir:`/`oci-archive:` image baked into the ISO via `skopeo copy`, with no network access.
-4. **Machine-local config** — `bootc install mount --sysroot … --latest` exposes the installed deployment's writable `/etc` and `/var` (the composefs-native `state/deploy/<HASH>` view, not ghost `$TARGET/etc`); debknife writes hostname, locale, timezone, keymap, user account, groups, SSH keys, live-session NetworkManager profiles (`copy_network_profiles = true`), and any extra files, then runs `bootc install finalize`. OS rollback is handled by bootc deployments (no Timeshift/grub-btrfs on the read-only root).
+   - *Manual / passphrase LUKS* → Geode creates GPT/DPS partitions with a boot-stack-aware layout (2 GiB ESP for systemd-boot/UKI composefs images, ext4 `/boot` for GRUB2/XFS or LUKS, DPS-typed root), formats root (`ext4 -O verity`, XFS, BTRFS), sets up LUKS2, mounts everything, and calls `bootc install to-filesystem` with `--root-mount-spec` and `root=`/`rd.luks.uuid=` kernel args.
+   - *Offline* → with `offline = true` (or `--offline`), Geode validates a locally cached image (`podman image inspect`) or imports an `oci:`/`dir:`/`oci-archive:` image baked into the ISO via `skopeo copy`, with no network access.
+4. **Machine-local config** — `bootc install mount --sysroot … --latest` exposes the installed deployment's writable `/etc` and `/var` (the composefs-native `state/deploy/<HASH>` view, not ghost `$TARGET/etc`); Geode writes hostname, locale, timezone, keymap, user account, groups, SSH keys, live-session NetworkManager profiles (`copy_network_profiles = true`), and any extra files, then runs `bootc install finalize`. OS rollback is handled by bootc deployments (no Timeshift/grub-btrfs on the read-only root).
 
 ## Safety
 
-- debknife refuses to overwrite any disk backing `/`, `/boot`, `/boot/efi`, the running live media, or the kernel `root=`/`live-media=` device. This guard cannot be disabled.
+- Geode refuses to overwrite any disk backing `/`, `/boot`, `/boot/efi`, the running live media, or the kernel `root=`/`live-media=` device. This guard cannot be disabled.
 - Interactive installs require typing the exact disk name before wiping, and show a live log of every command as it runs.
 - Unattended installs require both `--unattended` (or `auto_install = true`) and `acknowledge_destructive = true` (or `--acknowledge-destructive`).
 
@@ -34,9 +34,9 @@ Unattended installs are triggered explicitly with `--unattended` (or `auto_insta
 
 ## User creation & credentials
 
-debknife requires **either** `root_ssh_keys` **or** a `username` plus `user_ssh_keys`/`user_password` (or `user_password_hash`) before an install is allowed. Root SSH keys are handed to bootc via `--root-ssh-authorized-keys`, which installs a tmpfiles rule so they are present on every boot even if `/root` is a tmpfs.
+Geode requires **either** `root_ssh_keys` **or** a `username` plus `user_ssh_keys`/`user_password` (or `user_password_hash`) before an install is allowed. Root SSH keys are handed to bootc via `--root-ssh-authorized-keys`, which installs a tmpfiles rule so they are present on every boot even if `/root` is a tmpfs.
 
-A non-root user is optional. When `username` is set, debknife appends entries to the installed deployment's `/etc/passwd`, `/etc/shadow`, and `/etc/group` (via `bootc install mount --sysroot … --latest` before `bootc install finalize`):
+A non-root user is optional. When `username` is set, Geode appends entries to the installed deployment's `/etc/passwd`, `/etc/shadow`, and `/etc/group` (via `bootc install mount --sysroot … --latest` before `bootc install finalize`):
 
 - UID starting at 1000 (skipping UIDs already in `/etc/passwd`), primary group = UID, home `/home/<username>`, shell `/bin/bash`.
 - Added to `user_groups` (default `["sudo", "wheel"]`); missing groups are created with the next free GID.
@@ -48,20 +48,20 @@ A non-root user is optional. When `username` is set, debknife appends entries to
 - If a user is created with only a password (no `user_ssh_keys`), `/home/<username>` is **not** created during installation — only writing `.ssh/authorized_keys` creates the home directory today. There is no `/etc/skel` population, `useradd`/`chroot`, custom UID/GECOS/shell, or password-aging/expiry configuration.
 
 ```sh
-debknife --config /live/debknife/config.toml --unattended
-debknife --print-plan --image ghcr.io/projectbluefin/dakota:stable --disk /dev/sda
-debknife --dry-run --config my-config.toml
+geode --config /live/geode/config.toml --unattended
+geode --print-plan --image ghcr.io/projectbluefin/dakota:stable --disk /dev/sda
+geode --dry-run --config my-config.toml
 ```
 
 ## Building the live ISO
 
-The ISO is Debian 13 `trixie` amd64 and installs `debknife`, `bootc`, `bootupd`, and the `composefs` backport from the signed [Gems APT repo](https://github.com/HuntedRaven7/Gems) (`https://quinn.tarxz.zip/gems`, `stable` suite). This repo also keeps `debian/` packaging for Gems; use `DEBKNIFE_LOCAL_DEB=1` (or a path to a `.deb`) to test an unpublished build.
+The ISO is Debian 13 `trixie` amd64 and installs `geode`, `bootc`, `bootupd`, and the `composefs` backport from the signed [Gems APT repo](https://github.com/HuntedRaven7/Gems) (`https://quinn.tarxz.zip/gems`, `stable` suite). This repo also keeps `debian/` packaging for Gems; use `GEODE_LOCAL_DEB=1` (or a path to a `.deb`) to test an unpublished build.
 
 ```sh
 sudo ./iso/build.sh                                  # no pinned image -> TUI prompts
-sudo DEBKNIFE_IMAGE=ghcr.io/projectbluefin/dakota:stable ./iso/build.sh
-sudo DEBKNIFE_CONFIG=/path/to/preseed.toml ./iso/build.sh
-sudo DEBKNIFE_LOCAL_DEB=1 ./iso/build.sh              # local package instead of Gems
+sudo GEODE_IMAGE=ghcr.io/projectbluefin/dakota:stable ./iso/build.sh
+sudo GEODE_CONFIG=/path/to/preseed.toml ./iso/build.sh
+sudo GEODE_LOCAL_DEB=1 ./iso/build.sh              # local package instead of Gems
 ```
 
 Upstream tool pins in `iso/versions.env` and Python/GitHub Actions dependencies are tracked by [Renovate](renovate.json5). Version tags trigger `.github/workflows/release.yml`, which builds/publishes the `.deb`, live ISO, and `SHA256SUMS` as a GitHub Release.
@@ -71,7 +71,7 @@ Upstream tool pins in `iso/versions.env` and Python/GitHub Actions dependencies 
 ```sh
 python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'
 .venv/bin/ruff check src tests
-.venv/bin/pytest --cov=debknife
+.venv/bin/pytest --cov=geode
 ```
 
 Test layers:

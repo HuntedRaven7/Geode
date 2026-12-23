@@ -31,11 +31,11 @@ from .screens import (
     user_screen,
 )
 
-log = logging.getLogger("debknife.app")
+log = logging.getLogger("geode.app")
 
 
 class _LogScreenHandler(logging.Handler):
-    """Feed debknife log lines into the TUI progress screen."""
+    """Feed geode log lines into the TUI progress screen."""
 
     def __init__(self, screen: InstallLogScreen, loop: urwid.MainLoop | None) -> None:
         super().__init__(level=logging.INFO)
@@ -84,7 +84,7 @@ class App:
         self.in_menu = menu
         self.frame.body = widget
         self.header.original_widget.set_text(
-            f" debknife :: {title}    [{'UEFI' if self.uefi else 'BIOS'}]"
+            f" Geode :: {title}    [{'UEFI' if self.uefi else 'BIOS'}]"
         )
         self.footer.set_text(" Arrows: move  Enter: select  Esc: back  i: install  q: quit")
         if self.main_loop is not None:
@@ -187,7 +187,7 @@ class App:
             )
         elif name == "image":
             if self.image_pinned:
-                self.open_menu("Image is pinned by /etc/debknife/config.toml", error="")
+                self.open_menu("Image is pinned by /etc/geode/config.toml", error="")
                 return
             self._set_body(
                 image_screen(self.config, self._save_image, self._back, inspection=self.inspection),
@@ -283,7 +283,7 @@ class App:
         self.open_menu(f"Image verified: {inspection.ref.canonical} ({inspection.backend})")
 
     def _save_localization(self, values: dict[str, str]) -> None:
-        self.config.hostname = values.get("hostname", "debknife")
+        self.config.hostname = values.get("hostname", "geode")
         self.config.locale = values.get("locale", "en_US.UTF-8")
         self.config.timezone = values.get("timezone", "UTC")
         self.config.keymap = values.get("keymap", "us")
@@ -338,10 +338,10 @@ class App:
         )
 
     def _perform_install(self) -> None:
-        screen = InstallLogScreen("Installing debknife")
+        screen = InstallLogScreen("Installing geode")
         self.log_screen = screen
         self._set_body(screen, "Installing")
-        root_log = logging.getLogger("debknife")
+        root_log = logging.getLogger("geode")
         handler = _LogScreenHandler(screen, self.main_loop)
         self.install_handler = handler
         previous_level = root_log.level

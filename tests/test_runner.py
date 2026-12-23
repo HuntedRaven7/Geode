@@ -4,7 +4,7 @@ import logging
 
 import pytest
 
-from debknife.runner import (
+from geode.runner import (
     DryRunRunner,
     RunnerError,
     SubprocessRunner,

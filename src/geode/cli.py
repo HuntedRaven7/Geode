@@ -18,20 +18,20 @@ from .installer import Installer, InstallError
 from .runner import DryRunRunner, RunnerError, SubprocessRunner
 from .safety import SafetyError, check_target_disk, require_block_device
 
-log = logging.getLogger("debknife")
+log = logging.getLogger("geode")
 
 
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
-        prog="debknife",
+        prog="geode",
         description="Install a bootc composefs system from any bootc-compatible OCI image.",
     )
-    p.add_argument("--version", action="version", version=f"debknife {__version__}")
+    p.add_argument("--version", action="version", version=f"geode {__version__}")
     p.add_argument(
         "--config",
         action="append",
         metavar="TOML",
-        help="Config file (repeatable); overrides /etc and /live debknife config.toml",
+        help="Config file (repeatable); overrides /etc and /live geode config.toml",
     )
     p.add_argument("--image", metavar="REF", help="Override the configured image reference")
     p.add_argument("--disk", metavar="DEV", help="Override the target disk")
@@ -93,8 +93,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.offline:
         overrides["offline"] = True
     paths: Sequence[str] = args.config or (
-        "/etc/debknife/config.toml",
-        "/live/debknife/config.toml",
+        "/etc/geode/config.toml",
+        "/live/geode/config.toml",
     )
     try:
         config: Config = load_config(paths, overrides=overrides)
@@ -108,10 +108,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     needs_root = not dry
 
     if needs_root and os.geteuid() != 0:
-        log.error("debknife must be run as root (from the Debian live ISO)")
+        log.error("geode must be run as root (from the Debian live ISO)")
         return 1
 
-    if not dry and not config.offline and os.environ.get("DEBKNIFE_SKIP_NETWORK_WAIT") != "1":
+    if not dry and not config.offline and os.environ.get("GEODE_SKIP_NETWORK_WAIT") != "1":
         assert isinstance(runner, SubprocessRunner)
         if not wait_for_network(runner):
             log.warning("network may not be connected yet; registry access could fail")

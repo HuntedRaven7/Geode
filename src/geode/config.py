@@ -1,4 +1,4 @@
-"""Configuration model and TOML loader for debknife."""
+"""Configuration model and TOML loader for geode."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Any
 
-DEFAULT_CONFIG_PATHS = ("/etc/debknife/config.toml", "/live/debknife/config.toml")
+DEFAULT_CONFIG_PATHS = ("/etc/geode/config.toml", "/live/geode/config.toml")
 
 USERNAME_RE = re.compile(r"^[a-z_][a-z0-9_-]*\$?$")
 HOSTNAME_RE = re.compile(r"^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$")
@@ -25,7 +25,7 @@ INSTALL_MODES = ("guided", "manual")
 
 
 class ConfigError(ValueError):
-    """Invalid or unreadable debknife configuration."""
+    """Invalid or unreadable geode configuration."""
 
 
 @dataclass
@@ -46,7 +46,7 @@ class Config:
     luks_passphrase: str | None = None
     bootloader: str | None = None  # None = let bootc choose
 
-    hostname: str = "debknife"
+    hostname: str = "geode"
     locale: str = "en_US.UTF-8"
     timezone: str = "UTC"
     keymap: str = "us"

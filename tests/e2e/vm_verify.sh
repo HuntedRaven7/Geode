@@ -18,7 +18,7 @@ echo "--- user & groups ---"
 id e2e
 
 echo "--- checks ---"
-[[ "$(cat /etc/hostname)" == "debknife-vm" ]] || { echo "FAIL: hostname" >&2; exit 1; }
+[[ "$(cat /etc/hostname)" == "geode-vm" ]] || { echo "FAIL: hostname" >&2; exit 1; }
 grep -q sudo <<< "$(id e2e)" || { echo "FAIL: e2e not in sudo group" >&2; exit 1; }
 grep -qF "${EXPECTED_IMAGE:-ghcr.io/projectbluefin/dakota:stable}" <<< "$(bootc status)" || {
   echo "FAIL: bootc status does not report expected image" >&2; exit 1;

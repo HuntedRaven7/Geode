@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 
-from debknife.config import Config
+from geode.config import Config
 
 VALID_KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI" + "A" * 40 + " test@example"
 HASH = "$6$" + "a" * 16 + "$" + "b" * 86
@@ -42,13 +42,13 @@ def write_config(path: Path, **extra: object) -> Path:
 def apply_fake_env(monkeypatch, fake_bin: dict[str, Any]) -> None:
     """Point PATH and fake toolchain env vars at the test shims."""
     for key, value in fake_bin["env"].items():
-        if key == "PATH" or key.startswith("FAKE_") or key.startswith("DEBKNIFE_"):
+        if key == "PATH" or key.startswith("FAKE_") or key.startswith("GEODE_"):
             monkeypatch.setenv(key, value)
     # CLI enforces root; e2e tests run unprivileged against fake tool shims.
     monkeypatch.setattr("os.geteuid", lambda: 0)
     # No real block devices are touched by the fake toolchain.
-    monkeypatch.setattr("debknife.installer.require_block_device", lambda disk: None)
-    monkeypatch.setattr("debknife.cli.require_block_device", lambda disk: None)
+    monkeypatch.setattr("geode.installer.require_block_device", lambda disk: None)
+    monkeypatch.setattr("geode.cli.require_block_device", lambda disk: None)
 
 
 TOOLS = (
@@ -77,11 +77,11 @@ TOOLS = (
 def _safe_proc_env(monkeypatch):
     """Isolate tests from the host's real booted disk and block devices."""
     monkeypatch.setenv(
-        "DEBKNIFE_MOUNTINFO",
+        "GEODE_MOUNTINFO",
         "26 20 8:1 / / rw,relatime ext4 /dev/vdb2 rw,relatime\n",
     )
-    monkeypatch.setenv("DEBKNIFE_CMDLINE", "BOOT_IMAGE=/vmlinuz root=/dev/vdb2 quiet")
-    monkeypatch.setattr("debknife.installer.require_block_device", lambda disk: None)
+    monkeypatch.setenv("GEODE_CMDLINE", "BOOT_IMAGE=/vmlinuz root=/dev/vdb2 quiet")
+    monkeypatch.setattr("geode.installer.require_block_device", lambda disk: None)
 
 
 @pytest.fixture
@@ -90,7 +90,7 @@ def valid_config() -> Config:
         image="ghcr.io/projectbluefin/dakota:stable",
         disk="/dev/sda",
         root_ssh_keys=[VALID_KEY],
-        hostname="debknife-test",
+        hostname="geode-test",
     )
 
 
@@ -111,7 +111,7 @@ def fake_bin(tmp_path: Path) -> dict[str, Any]:
     env["PATH"] = f"{bin_dir}:{env['PATH']}"
     env["FAKE_TOOLCHAIN_LOG"] = str(log)
     env["FAKE_CAPTURE_DIR"] = str(capture)
-    env["DEBKNIFE_SKIP_NETWORK_WAIT"] = "1"
+    env["GEODE_SKIP_NETWORK_WAIT"] = "1"
     return {"bin": bin_dir, "log": log, "capture": capture, "env": env}
 
 
@@ -149,7 +149,7 @@ class ScriptedRunner:
             if argv[: len(prefix)] == prefix:
                 result = subprocess.CompletedProcess(argv, code, out, err)
                 if check and code != 0:
-                    from debknife.runner import RunnerError
+                    from geode.runner import RunnerError
 
                     raise RunnerError(argv, code, err)
                 return result

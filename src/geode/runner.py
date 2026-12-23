@@ -9,7 +9,7 @@ import subprocess
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Protocol
 
-log = logging.getLogger("debknife.runner")
+log = logging.getLogger("geode.runner")
 
 
 class RunnerError(RuntimeError):

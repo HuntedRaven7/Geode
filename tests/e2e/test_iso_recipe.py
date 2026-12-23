@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from debknife.image import parse_image_ref
+from geode.image import parse_image_ref
 
 pytestmark = pytest.mark.e2e
 
@@ -37,7 +37,7 @@ def test_iso_recipe_references_debian_13_and_gems():
     assert "@GEMS_REPO_URL@ @GEMS_SUITE@ main" in gems_list
     assert "$CONFIG_DIR/archives/gems.list.chroot" in build
     assert "$CONFIG_DIR/archives/gems.key.chroot" in build
-    assert "$CONFIG_DIR/package-lists/debknife.list.chroot" in build
+    assert "$CONFIG_DIR/package-lists/geode.list.chroot" in build
     assert "--mode debian" in build
     assert "--security false" in build
     assert "--firmware-chroot false" in build
@@ -55,12 +55,12 @@ def test_iso_recipe_references_debian_13_and_gems():
         "cryptsetup-bin",
     ):
         assert pkg in build
-    assert "DEBKNIFE_IMAGE" in build
-    assert "DEBKNIFE_LOCAL_DEB" in build
-    assert "DEBKNIFE_OFFLINE_IMAGE" in build
-    assert "local packages=(\n    debknife bootc" in build
-    assert "/etc/debknife/config.toml" in build
-    assert "debknife" in control and "python3-urwid" in control
+    assert "GEODE_IMAGE" in build
+    assert "GEODE_LOCAL_DEB" in build
+    assert "GEODE_OFFLINE_IMAGE" in build
+    assert "local packages=(\n    geode bootc" in build
+    assert "/etc/geode/config.toml" in build
+    assert "geode" in control and "python3-urwid" in control
     assert "pybuild-plugin-pyproject" in control
 
 

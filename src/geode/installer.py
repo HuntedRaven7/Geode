@@ -17,7 +17,7 @@ from .image import ImageInspection, inspect_image, inspect_local_image, parse_im
 from .runner import CommandRunner, DryRunRunner, SubprocessRunner
 from .safety import SafetyError, check_target_disk, require_block_device
 
-log = logging.getLogger("debknife.installer")
+log = logging.getLogger("geode.installer")
 
 PLACEHOLDER_RE = re.compile(r"\$\{[A-Z_]+\}")
 SHA512_CRYPT_RE = re.compile(r"^\$6\$[./A-Za-z0-9]{16}\$[./A-Za-z0-9]{86}$")
@@ -281,7 +281,7 @@ class Installer:
             hasher = self._hasher or hasher_for(self.runner)
             password_hash = hasher(config.user_password)
 
-        with tempfile.TemporaryDirectory(prefix="debknife-stage-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="geode-stage-") as tmp:
             staging = Path(tmp)
             context: dict[str, str] = {"STAGING_DIR": str(staging)}
             injected = False
@@ -318,7 +318,7 @@ class Installer:
         if isinstance(self.runner, DryRunRunner):
             log.info("[dry-run] inject machine config into %s", target_root)
             return
-        with tempfile.TemporaryDirectory(prefix="debknife-deploy-") as deploy:
+        with tempfile.TemporaryDirectory(prefix="geode-deploy-") as deploy:
             deploy_path = Path(deploy)
             self.runner.run(
                 [
@@ -344,7 +344,7 @@ class Installer:
                 if config.copy_network_profiles:
                     nm_dir = Path(
                         os.environ.get(
-                            "DEBKNIFE_NM_CONNECTIONS", "/etc/NetworkManager/system-connections"
+                            "GEODE_NM_CONNECTIONS", "/etc/NetworkManager/system-connections"
                         )
                     )
                     try:

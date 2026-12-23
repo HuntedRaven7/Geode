@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 
 from conftest import VALID_KEY
-from debknife.commands import (
+from geode.commands import (
     BOOTC_CONTAINER_ARGS,
     OFFLINE_TAG,
     boot_stack,
@@ -11,9 +11,9 @@ from debknife.commands import (
     dedup_keys,
     image_source_steps,
 )
-from debknife.config import Config
-from debknife.image import ImageInspection, ImageMarkers, parse_image_ref
-from debknife.installer import InstallError, resolve_argv
+from geode.config import Config
+from geode.image import ImageInspection, ImageMarkers, parse_image_ref
+from geode.installer import InstallError, resolve_argv
 
 
 def step(plan, name):
@@ -35,9 +35,9 @@ def test_guided_plan_follows_image_default(valid_config):
     assert "to-disk" in bootc
     assert "--wipe" in bootc
     assert "--filesystem" not in " ".join(bootc)
-    assert "--root-ssh-authorized-keys=/run/debknife/authorized_keys" in bootc
+    assert "--root-ssh-authorized-keys=/run/geode/authorized_keys" in bootc
     assert bootc[-1] == "/dev/sda"
-    assert plan.steps[-1].argv == ("umount", "-R", "/mnt/debknife-target")
+    assert plan.steps[-1].argv == ("umount", "-R", "/mnt/geode-target")
     assert step(plan, "find-root").capture == "ROOT_DEV"
 
 
@@ -64,7 +64,7 @@ def test_manual_plan_with_luks_and_custom_fs(valid_config):
     assert names.index("partition") < names.index("luks-format") < names.index("format-root")
     assert step(plan, "partition").stdin == plan.layout.sfdisk_script
     assert "mkfs.btrfs" in step(plan, "format-root").argv
-    assert "debknife-root" in step(plan, "luks-open").argv
+    assert "geode-root" in step(plan, "luks-open").argv
     bootc = " ".join(step(plan, "bootc-install").argv)
     assert "to-filesystem" in bootc
     assert "--root-mount-spec=UUID=${ROOT_UUID}" in bootc
@@ -72,7 +72,7 @@ def test_manual_plan_with_luks_and_custom_fs(valid_config):
     assert "--karg=root=UUID=${ROOT_UUID}" in bootc
     assert "--karg=rd.luks.uuid=UUID=${LUKS_UUID}" in bootc
     assert "--karg=console=ttyS0,115200" in bootc
-    assert step(plan, "luks-close").argv == ("cryptsetup", "close", "debknife-root")
+    assert step(plan, "luks-close").argv == ("cryptsetup", "close", "geode-root")
 
 
 def test_ext4_verity_flag(valid_config):
@@ -83,7 +83,7 @@ def test_ext4_verity_flag(valid_config):
 
 
 def test_auth_pull_secret_and_target_imgref(valid_config):
-    valid_config.pull_secret = "/run/debknife/auth.json"
+    valid_config.pull_secret = "/run/geode/auth.json"
     valid_config.target_imgref = "ghcr.io/org/mirror:stable"
     plan = build_plan(valid_config)
     assert "--authfile" in step(plan, "pull").argv
@@ -139,7 +139,7 @@ def test_offline_cached_registry_image(valid_config):
 
 def test_offline_local_oci_image(valid_config):
     cfg = Config(
-        image="oci:/opt/debknife/image:latest",
+        image="oci:/opt/geode/image:latest",
         disk="/dev/sda",
         root_ssh_keys=[VALID_KEY],
         target_imgref="ghcr.io/projectbluefin/dakota:stable",
@@ -149,7 +149,7 @@ def test_offline_local_oci_image(valid_config):
     assert steps[0].argv == (
         "skopeo",
         "copy",
-        "oci:/opt/debknife/image:latest",
+        "oci:/opt/geode/image:latest",
         f"containers-storage:{OFFLINE_TAG}",
     )
     assert image == OFFLINE_TAG

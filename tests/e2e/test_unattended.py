@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from conftest import HASH, VALID_KEY, apply_fake_env, write_config
-from debknife import cli
+from geode import cli
 
 pytestmark = pytest.mark.e2e
 
@@ -52,12 +52,12 @@ def test_unattended_manual_luks_install(monkeypatch, tmp_path, fake_bin, tool_ca
     calls = tool_calls()
     argv_all = [" ".join([c["tool"], *c["argv"]]) for c in calls]
     assert any("sfdisk --wipe always /dev/sda" in a for a in argv_all)
-    assert any("mkfs.ext4 -O verity -F -L rootfs /dev/mapper/debknife-root" in a for a in argv_all)
+    assert any("mkfs.ext4 -O verity -F -L rootfs /dev/mapper/geode-root" in a for a in argv_all)
     assert any("cryptsetup luksFormat --type luks2" in a for a in argv_all)
     assert any("bootc install to-filesystem" in a for a in argv_all)
     assert any("--root-mount-spec=UUID=" in a for a in argv_all)
     assert any("--karg=rd.luks.uuid=UUID=" in a for a in argv_all)
-    assert any("cryptsetup close debknife-root" in a for a in argv_all)
+    assert any("cryptsetup close geode-root" in a for a in argv_all)
     # Passphrase never appears in any command line or stdin.
     assert all("correct horse battery staple" not in a for a in argv_all)
     assert all("correct horse battery staple" not in (c["stdin"] or "") for c in calls)
@@ -91,10 +91,10 @@ def test_offline_oci_install_and_wifi_profiles(monkeypatch, tmp_path, fake_bin, 
     nm_dir = tmp_path / "nm"
     nm_dir.mkdir()
     (nm_dir / "MyWifi.nmconnection").write_text("[connection]\nid=MyWifi\n", encoding="utf-8")
-    monkeypatch.setenv("DEBKNIFE_NM_CONNECTIONS", str(nm_dir))
+    monkeypatch.setenv("GEODE_NM_CONNECTIONS", str(nm_dir))
     cfg = tmp_path / "offline.toml"
     cfg.write_text(
-        'image = "oci:/opt/debknife/image:latest"\n'
+        'image = "oci:/opt/geode/image:latest"\n'
         'target_imgref = "ghcr.io/projectbluefin/dakota:stable"\n'
         'disk = "/dev/sda"\n'
         "acknowledge_destructive = true\n"
@@ -107,12 +107,12 @@ def test_offline_oci_install_and_wifi_profiles(monkeypatch, tmp_path, fake_bin, 
     assert any(
         c["tool"] == "skopeo"
         and c["argv"][:1] == ["copy"]
-        and "containers-storage:localhost/debknife/offline:latest" in c["argv"]
+        and "containers-storage:localhost/geode/offline:latest" in c["argv"]
         for c in calls
     )
     assert not any(c["tool"] == "podman" and c["argv"][:1] == ["pull"] for c in calls)
     bootc = next(" ".join(c["argv"]) for c in calls if "to-disk" in c["argv"])
-    assert "localhost/debknife/offline:latest" in bootc
+    assert "localhost/geode/offline:latest" in bootc
     assert "--target-imgref=ghcr.io/projectbluefin/dakota:stable" in bootc
     deploy = fake_bin["capture"] / "deployment"
     assert (deploy / "etc/NetworkManager/system-connections/MyWifi.nmconnection").read_text() == (

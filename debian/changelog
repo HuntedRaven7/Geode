@@ -1,5 +1,5 @@
-debknife (0.1.0-1) unstable; urgency=medium
+geode (0.1.0-1) unstable; urgency=medium
 
-  * Initial Debian packaging for the debknife bootc installer.
+  * Initial Debian packaging for the geode bootc installer.
 
- -- debknife contributors <debknife@local>  Tue, 22 Dec 2026 00:00:00 +0000
+ -- geode contributors <geode@local>  Tue, 22 Dec 2026 00:00:00 +0000

@@ -4,9 +4,9 @@ import json
 from pathlib import Path
 
 from conftest import VALID_KEY
-from debknife.commands import build_plan
-from debknife.config import Config
-from debknife.installer import (
+from geode.commands import build_plan
+from geode.config import Config
+from geode.installer import (
     Installer,
     apply_machine_files,
     build_machine_files,
@@ -16,7 +16,7 @@ from debknife.installer import (
     merge_shadow_line,
     next_free_uid,
 )
-from debknife.runner import DryRunRunner
+from geode.runner import DryRunRunner
 
 
 def test_next_free_uid():

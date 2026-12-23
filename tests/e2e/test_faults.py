@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from conftest import apply_fake_env, write_config
-from debknife import cli
+from geode import cli
 
 pytestmark = pytest.mark.e2e
 
@@ -57,6 +57,6 @@ def test_unattended_requires_explicit_acknowledgement(monkeypatch, tmp_path, fak
 
 def test_booted_disk_never_wiped_even_with_acknowledgement(monkeypatch, tmp_path, fake_bin):
     apply_fake_env(monkeypatch, fake_bin)
-    monkeypatch.setenv("DEBKNIFE_CMDLINE", "root=/dev/sda2")
+    monkeypatch.setenv("GEODE_CMDLINE", "root=/dev/sda2")
     cfg = write_config(tmp_path / "booted.toml")
     assert cli.main(["--config", str(cfg), "--unattended"]) == 1

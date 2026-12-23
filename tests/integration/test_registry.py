@@ -20,8 +20,8 @@ from typing import Any
 
 import pytest
 
-from debknife.image import ImageCheckError, inspect_image
-from debknife.runner import SubprocessRunner
+from geode.image import ImageCheckError, inspect_image
+from geode.runner import SubprocessRunner
 
 pytestmark = pytest.mark.integration
 
@@ -34,7 +34,7 @@ def build_oci_artifacts(arch: str = "amd64") -> tuple[bytes, bytes, str, dict[st
     config = {
         "architecture": arch,
         "os": "linux",
-        "config": {"Labels": {"org.opencontainers.image.title": "debknife-test-os"}},
+        "config": {"Labels": {"org.opencontainers.image.title": "geode-test-os"}},
         "rootfs": {"type": "layers", "diff_ids": ["sha256:" + "0" * 64]},
         "history": [],
     }
@@ -148,7 +148,7 @@ def test_real_skopeo_inspect(skopeo_available):
         assert inspection.architecture == "amd64"
         assert inspection.os == "linux"
         assert inspection.digest == registry.manifest_digest
-        assert inspection.labels["org.opencontainers.image.title"] == "debknife-test-os"
+        assert inspection.labels["org.opencontainers.image.title"] == "geode-test-os"
         assert inspection.ref.canonical == ref
 
 

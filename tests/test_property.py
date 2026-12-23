@@ -11,10 +11,10 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
 from conftest import VALID_KEY
-from debknife.commands import build_plan
-from debknife.config import Config, is_safe_etc_path
-from debknife.disks import DiskError, build_layout, validate_device
-from debknife.image import (
+from geode.commands import build_plan
+from geode.config import Config, is_safe_etc_path
+from geode.disks import DiskError, build_layout, validate_device
+from geode.image import (
     COMPOSEFS_MARKER,
     OSTREE_MARKERS,
     ImageCheckError,
@@ -22,7 +22,7 @@ from debknife.image import (
     detect_backend_from_layers,
     parse_image_ref,
 )
-from debknife.installer import (
+from geode.installer import (
     apply_machine_files,
     build_machine_files,
     merge_group_content,
@@ -206,7 +206,7 @@ def test_extra_etc_files_stay_under_root(parts):
     assert is_safe_etc_path(rel)
     cfg = Config(extra_etc_files={rel: "data\n"})
     files = build_machine_files(cfg)
-    with tempfile.TemporaryDirectory(prefix="debknife-pbt-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="geode-pbt-") as tmp:
         root = Path(tmp)
         apply_machine_files(root, files)
         target = (root / "etc" / rel).resolve()

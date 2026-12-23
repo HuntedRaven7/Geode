@@ -3,13 +3,13 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "debknife"
+name = "geode"
 version = "0.1.0"
 description = "Archinstall-style TUI installer for bootc composefs images on Debian"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { file = "LICENSE" }
-authors = [{ name = "debknife contributors" }]
+authors = [{ name = "geode contributors" }]
 dependencies = [
   "urwid>=2.6,<4",
 ]
@@ -23,7 +23,7 @@ dev = [
 ]
 
 [project.scripts]
-debknife = "debknife.cli:main"
+geode = "geode.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -37,13 +37,13 @@ markers = [
   "integration: tests requiring real external binaries (e.g. skopeo) with a local OCI registry",
 ]
 filterwarnings = [
-  "error::DeprecationWarning:debknife.*",
+  "error::DeprecationWarning:geode.*",
   "ignore:urwid\\..* is moved:DeprecationWarning",
 ]
 
 [tool.coverage.run]
 branch = true
-source = ["debknife"]
+source = ["geode"]
 
 [tool.coverage.report]
 fail_under = 85

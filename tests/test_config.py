@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 
 from conftest import VALID_KEY
-from debknife.config import (
+from geode.config import (
     Config,
     ConfigError,
     is_safe_etc_path,
