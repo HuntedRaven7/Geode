@@ -1,5 +1,5 @@
-geode (0.1.0-1) unstable; urgency=medium
+geode (0.3.0-1) unstable; urgency=medium
 
-  * Initial Debian packaging for the geode bootc installer.
+  * Rename installer from debknife to Geode.
 
  -- geode contributors <geode@local>  Tue, 22 Dec 2026 00:00:00 +0000

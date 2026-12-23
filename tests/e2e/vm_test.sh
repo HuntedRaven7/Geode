@@ -66,7 +66,7 @@ EOF
 
 if [[ "$BUILD_ISO" == "1" || -z "$ISO" ]]; then
   echo "==> Building live ISO with preseed (image: $IMAGE)"
-  sudo env GEODE_CONFIG="$TMP/preseed.toml" "$ROOT/iso/build.sh"
+  sudo env GEODE_LOCAL_DEB=1 GEODE_CONFIG="$TMP/preseed.toml" "$ROOT/iso/build.sh"
   ISO="$(find "$ROOT/iso/build" -maxdepth 1 -name 'geode-*.iso' \
     -printf '%T@ %p\n' | sort -nr | head -1 | cut -d' ' -f2-)"
 fi
