@@ -13,6 +13,7 @@ from debknife.image import (
     detect_backend_from_layers,
     expected_oci_arch,
     inspect_image,
+    inspect_local_image,
     markers_from_probe_output,
     parse_image_ref,
 )
@@ -153,6 +154,34 @@ def test_inspect_image_missing_bootc(scripted_runner, inspect_response):
     )
     with pytest.raises(ImageCheckError, match="bootc"):
         inspect_image(runner, "ghcr.io/org/not-an-os:latest")
+
+
+def test_inspect_local_image_success(scripted_runner):
+    output = json.dumps(
+        [
+            {
+                "Architecture": "amd64",
+                "Os": "linux",
+                "Id": "sha256:" + "c" * 64,
+                "Config": {"Labels": {"org.opencontainers.image.title": "cached"}},
+            }
+        ]
+    )
+    runner = ScriptedRunner({("podman", "image", "inspect"): (0, output, "")})
+    inspection = inspect_local_image(runner, "ghcr.io/projectbluefin/dakota:stable")
+    assert inspection.architecture == "amd64"
+    assert inspection.labels["org.opencontainers.image.title"] == "cached"
+    assert inspection.warnings
+
+
+def test_inspect_local_image_missing_or_arch_mismatch(scripted_runner):
+    runner = ScriptedRunner({("podman", "image", "inspect"): (1, "", "no such image")})
+    with pytest.raises(ImageCheckError, match="not cached locally"):
+        inspect_local_image(runner, "ghcr.io/projectbluefin/dakota:stable")
+    output = json.dumps([{"Architecture": "arm64", "Os": "linux"}])
+    runner = ScriptedRunner({("podman", "image", "inspect"): (0, output, "")})
+    with pytest.raises(ImageCheckError, match="architecture"):
+        inspect_local_image(runner, "ghcr.io/projectbluefin/dakota:stable")
 
 
 def test_inspect_image_registry_failure(scripted_runner):

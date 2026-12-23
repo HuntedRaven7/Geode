@@ -13,7 +13,7 @@ from typing import Protocol
 from .commands import InstallPlan, Step, build_plan
 from .config import Config, is_safe_etc_path
 from .disks import root_from_lsblk_json
-from .image import ImageInspection, inspect_image
+from .image import ImageInspection, inspect_image, inspect_local_image, parse_image_ref
 from .runner import CommandRunner, DryRunRunner, SubprocessRunner
 from .safety import SafetyError, check_target_disk, require_block_device
 
@@ -192,6 +192,39 @@ def apply_machine_files(root: Path, files: MachineFiles) -> None:
             os.chmod(target, mode)
 
 
+def copy_network_profiles(
+    deploy_root: Path,
+    *,
+    source: Path = Path("/etc/NetworkManager/system-connections"),
+) -> list[str]:
+    """Copy live-session Wi-Fi/Ethernet profiles into the installed deployment.
+
+    Profiles contain passphrases, so destination files are mode 0600 and existing
+    profiles in the target image are never overwritten.
+    """
+    if not source.is_dir():
+        return []
+    dest_dir = deploy_root / "etc/NetworkManager/system-connections"
+    copied: list[str] = []
+    for entry in sorted(source.iterdir()):
+        if not entry.name.endswith(".nmconnection") or entry.is_symlink() or not entry.is_file():
+            continue
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        os.chmod(dest_dir, 0o700)
+        dest = dest_dir / entry.name
+        if dest.exists():
+            continue
+        try:
+            content = entry.read_bytes()
+        except OSError as exc:
+            log.warning("skipping unreadable NetworkManager profile %s: %s", entry, exc)
+            continue
+        dest.write_bytes(content)
+        os.chmod(dest, 0o600)
+        copied.append(entry.name)
+    return copied
+
+
 def resolve_argv(argv: tuple[str, ...], context: dict[str, str]) -> tuple[str, ...]:
     """Substitute context placeholders and reject any unresolved ones."""
     out: list[str] = []
@@ -224,6 +257,9 @@ class Installer:
             from .image import ImageCheckError
 
             raise ImageCheckError("no image configured")
+        ref = parse_image_ref(config.image)
+        if config.offline and ref.transport == "docker":
+            return inspect_local_image(self.runner, config.image)
         return inspect_image(
             self.runner,
             config.image,
@@ -305,6 +341,23 @@ class Installer:
                     group_content=group.read_text(encoding="utf-8") if group.exists() else "",
                 )
                 apply_machine_files(deploy_path, files)
+                if config.copy_network_profiles:
+                    nm_dir = Path(
+                        os.environ.get(
+                            "DEBKNIFE_NM_CONNECTIONS", "/etc/NetworkManager/system-connections"
+                        )
+                    )
+                    try:
+                        copied = copy_network_profiles(deploy_path, source=nm_dir)
+                    except OSError as exc:
+                        log.warning("could not copy NetworkManager profiles: %s", exc)
+                    else:
+                        if copied:
+                            log.info(
+                                "copied %d NetworkManager profile(s): %s",
+                                len(copied),
+                                ", ".join(copied),
+                            )
             finally:
                 self.runner.run(["umount", "-R", str(deploy_path)], check=False)
 

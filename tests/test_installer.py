@@ -10,6 +10,7 @@ from debknife.installer import (
     Installer,
     apply_machine_files,
     build_machine_files,
+    copy_network_profiles,
     merge_group_content,
     merge_passwd_line,
     merge_shadow_line,
@@ -74,6 +75,32 @@ def test_build_and_apply_machine_files(tmp_path):
     assert "sudo:x:27:alice" in (tmp_path / "etc/group").read_text()
     assert (tmp_path / "home/alice/.ssh/authorized_keys").read_text() == VALID_KEY + "\n"
     assert (tmp_path / "etc/motd").read_text() == "Welcome\n"
+
+
+def test_copy_network_profiles(tmp_path):
+    source = tmp_path / "source"
+    source.mkdir()
+    profile = source / "MyWifi.nmconnection"
+    profile.write_text("[connection]\nid=MyWifi\n", encoding="utf-8")
+    (source / "ignore.txt").write_text("skip", encoding="utf-8")
+    (source / "link.nmconnection").symlink_to(profile)
+    deploy = tmp_path / "deploy"
+    assert copy_network_profiles(deploy, source=source) == ["MyWifi.nmconnection"]
+    dest = deploy / "etc/NetworkManager/system-connections/MyWifi.nmconnection"
+    assert dest.read_text() == "[connection]\nid=MyWifi\n"
+    assert dest.stat().st_mode & 0o777 == 0o600
+    # Existing profiles in the target image are not overwritten.
+    dest.write_text("existing", encoding="utf-8")
+    assert copy_network_profiles(deploy, source=source) == []
+
+
+def test_installer_check_image_offline_uses_podman_cache(valid_config, scripted_runner):
+    output = json.dumps([{"Architecture": "amd64", "Os": "linux", "Id": "sha256:" + "c" * 64}])
+    runner = scripted_runner({("podman", "image", "inspect"): (0, output, "")})
+    valid_config.offline = True
+    inspection = Installer(runner).check_image(valid_config)
+    assert inspection.architecture == "amd64"
+    assert not any(cmd[0] == "skopeo" for cmd in runner.history)
 
 
 def test_installer_execute_dry_run(valid_config):

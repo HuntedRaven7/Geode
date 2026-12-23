@@ -87,18 +87,24 @@ def build_layout(
     separate_boot: bool = False,
     home: bool = False,
     root_size: str = "",
+    esp_size: str = "512M",
     arch: str | None = None,
 ) -> DiskLayout:
-    """Generate a Discoverable Partitions Specification (DPS) compliant GPT layout."""
+    """Generate a Discoverable Partitions Specification (DPS) compliant GPT layout.
+
+    ``esp_size`` should be 2G for systemd-boot/UKI (composefs) stacks, which
+    store the UKI kernel+initrd on the ESP; 512M is enough for GRUB2 setups.
+    """
     validate_device(disk)
-    if root_size and not re.fullmatch(r"[0-9]+[KMGT]?", root_size):
-        raise DiskError(f"invalid root size: {root_size!r}")
+    for label, size in (("root size", root_size), ("ESP size", esp_size)):
+        if size and not re.fullmatch(r"[0-9]+[KMGT]?", size):
+            raise DiskError(f"invalid {label}: {size!r}")
     parts: list[Partition] = []
     number = 1
     if not uefi:
         parts.append(Partition(number, "bios", "1M", BIOS_BOOT_GUID))
         number += 1
-    parts.append(Partition(number, "esp", "512M", ESP_GUID, "EFI", "/boot/efi"))
+    parts.append(Partition(number, "esp", esp_size, ESP_GUID, "EFI", "/boot/efi"))
     number += 1
     if separate_boot:
         parts.append(Partition(number, "boot", "1G", LINUX_GUID, "boot", "/boot"))

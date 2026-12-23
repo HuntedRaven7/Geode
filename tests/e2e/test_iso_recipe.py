@@ -49,6 +49,7 @@ def test_iso_recipe_references_debian_13_and_gems():
         assert pkg in build
     assert "DEBKNIFE_IMAGE" in build
     assert "DEBKNIFE_LOCAL_DEB" in build
+    assert "DEBKNIFE_OFFLINE_IMAGE" in build
     assert 'packages="debknife bootc' in build
     assert "/etc/debknife/config.toml" in build
     assert "debknife" in control and "python3-urwid" in control

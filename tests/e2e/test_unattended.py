@@ -86,6 +86,50 @@ def test_incomplete_unattended_config_returns_2(monkeypatch, tmp_path, fake_bin)
     assert cli.main(["--config", str(cfg), "--unattended"]) == 2
 
 
+def test_offline_oci_install_and_wifi_profiles(monkeypatch, tmp_path, fake_bin, tool_calls):
+    apply_fake_env(monkeypatch, fake_bin)
+    nm_dir = tmp_path / "nm"
+    nm_dir.mkdir()
+    (nm_dir / "MyWifi.nmconnection").write_text("[connection]\nid=MyWifi\n", encoding="utf-8")
+    monkeypatch.setenv("DEBKNIFE_NM_CONNECTIONS", str(nm_dir))
+    cfg = tmp_path / "offline.toml"
+    cfg.write_text(
+        'image = "oci:/opt/debknife/image:latest"\n'
+        'target_imgref = "ghcr.io/projectbluefin/dakota:stable"\n'
+        'disk = "/dev/sda"\n'
+        "acknowledge_destructive = true\n"
+        "offline = true\n"
+        f'root_ssh_keys = ["{VALID_KEY}"]\n',
+        encoding="utf-8",
+    )
+    assert cli.main(["--config", str(cfg), "--unattended"]) == 0
+    calls = tool_calls()
+    assert any(
+        c["tool"] == "skopeo"
+        and c["argv"][:1] == ["copy"]
+        and "containers-storage:localhost/debknife/offline:latest" in c["argv"]
+        for c in calls
+    )
+    assert not any(c["tool"] == "podman" and c["argv"][:1] == ["pull"] for c in calls)
+    bootc = next(" ".join(c["argv"]) for c in calls if "to-disk" in c["argv"])
+    assert "localhost/debknife/offline:latest" in bootc
+    assert "--target-imgref=ghcr.io/projectbluefin/dakota:stable" in bootc
+    deploy = fake_bin["capture"] / "deployment"
+    assert (deploy / "etc/NetworkManager/system-connections/MyWifi.nmconnection").read_text() == (
+        "[connection]\nid=MyWifi\n"
+    )
+
+
+def test_offline_cached_image_check(monkeypatch, tmp_path, fake_bin, tool_calls):
+    apply_fake_env(monkeypatch, fake_bin)
+    cfg = write_config(tmp_path / "cached.toml", offline=True)
+    assert cli.main(["--config", str(cfg), "--unattended"]) == 0
+    calls = tool_calls()
+    assert any(c["tool"] == "podman" and c["argv"][:2] == ["image", "inspect"] for c in calls)
+    assert not any(c["tool"] == "skopeo" for c in calls)
+    assert not any(c["tool"] == "podman" and c["argv"][:1] == ["pull"] for c in calls)
+
+
 def test_arch_mismatch_fails_early(monkeypatch, tmp_path, fake_bin):
     apply_fake_env(monkeypatch, fake_bin)
     monkeypatch.setenv("FAKE_SKOPEO_ARCH", "arm64")

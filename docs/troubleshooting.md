@@ -22,6 +22,14 @@ The composefs backend with strict fs-verity requires an fs-verity-capable root f
 **Backend selection**
 debknife does not force `--composefs-backend`: bootc chooses composefs when the image ships a UKI or `/usr/lib/composefs/setup-root-conf.toml` without ostree `prepare-root.conf`, and ostree otherwise. The TUI summary shows the detected backend and digest before install.
 
+## Offline installs & Wi-Fi
+
+**`image ... is not cached locally for offline install`**
+With `offline = true` and a registry image ref, debknife requires the image to already exist in podman storage on the live ISO. Either bake an OCI layout with `DEBKNIFE_OFFLINE_IMAGE=/path/to/oci-layout ./iso/build.sh` (which sets `image = "oci:/opt/debknife/image:latest"` and `offline = true`), or prepull the image into the ISO's container storage. `--target-imgref` can still name the registry for day-2 `bootc upgrade`.
+
+**Wi-Fi works in the live session but not after reboot**
+By default `copy_network_profiles = true` copies `/etc/NetworkManager/system-connections/*.nmconnection` (including passphrases, mode 0600) from the live session into the installed deployment's `/etc/NetworkManager/system-connections/`. Disable it with `copy_network_profiles = false`, or make sure the profiles exist when connecting via `nmcli` before install.
+
 ## Disk & safety
 
 **`refusing to overwrite ... it backs the running system or live media`**

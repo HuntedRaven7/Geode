@@ -44,6 +44,11 @@ def parser() -> argparse.ArgumentParser:
         "--no-probe", action="store_true", help="Skip probing the image for bootc markers"
     )
     p.add_argument(
+        "--offline",
+        action="store_true",
+        help="Install from a locally cached image or OCI store without network access",
+    )
+    p.add_argument(
         "--acknowledge-destructive",
         action="store_true",
         help="Confirm disk wipe in unattended mode (never bypasses booted-media guard)",
@@ -85,6 +90,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         overrides["disk"] = args.disk
     if args.acknowledge_destructive:
         overrides["acknowledge_destructive"] = True
+    if args.offline:
+        overrides["offline"] = True
     paths: Sequence[str] = args.config or (
         "/etc/debknife/config.toml",
         "/live/debknife/config.toml",
@@ -104,7 +111,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         log.error("debknife must be run as root (from the Debian live ISO)")
         return 1
 
-    if not dry and os.environ.get("DEBKNIFE_SKIP_NETWORK_WAIT") != "1":
+    if not dry and not config.offline and os.environ.get("DEBKNIFE_SKIP_NETWORK_WAIT") != "1":
         assert isinstance(runner, SubprocessRunner)
         if not wait_for_network(runner):
             log.warning("network may not be connected yet; registry access could fail")

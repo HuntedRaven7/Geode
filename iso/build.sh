@@ -11,6 +11,8 @@ source "$ISO_DIR/versions.env"
 
 DEBKNIFE_IMAGE="${DEBKNIFE_IMAGE:-}"
 DEBKNIFE_CONFIG="${DEBKNIFE_CONFIG:-}"
+# Optional local OCI layout directory to bake into the ISO for offline installs.
+DEBKNIFE_OFFLINE_IMAGE="${DEBKNIFE_OFFLINE_IMAGE:-}"
 # By default install debknife from Gems. Set DEBKNIFE_LOCAL_DEB=1 to build the
 # .deb from this checkout, or point it at an existing .deb for local testing.
 DEBKNIFE_LOCAL_DEB="${DEBKNIFE_LOCAL_DEB:-}"
@@ -46,7 +48,16 @@ main() {
   cp "$ISO_DIR/templates/config.toml.example" \
     "$CONFIG_DIR/includes.chroot/etc/debknife/config.toml.example"
 
-  if [[ -n "$DEBKNIFE_CONFIG" ]]; then
+  if [[ -n "$DEBKNIFE_OFFLINE_IMAGE" ]]; then
+    [[ -d "$DEBKNIFE_OFFLINE_IMAGE" ]] || {
+      echo "offline OCI image directory not found: $DEBKNIFE_OFFLINE_IMAGE" >&2; exit 1;
+    }
+    echo "==> Baking offline OCI image from $DEBKNIFE_OFFLINE_IMAGE"
+    mkdir -p "$CONFIG_DIR/includes.chroot/opt/debknife/image"
+    cp -a "$DEBKNIFE_OFFLINE_IMAGE/." "$CONFIG_DIR/includes.chroot/opt/debknife/image/"
+    printf 'image = "oci:/opt/debknife/image:latest"\noffline = true\n' \
+      > "$CONFIG_DIR/includes.chroot/etc/debknife/config.toml"
+  elif [[ -n "$DEBKNIFE_CONFIG" ]]; then
     cp "$DEBKNIFE_CONFIG" "$CONFIG_DIR/includes.chroot/etc/debknife/config.toml"
   elif [[ -n "$DEBKNIFE_IMAGE" ]]; then
     printf 'image = "%s"\n' "$DEBKNIFE_IMAGE" \

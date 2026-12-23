@@ -11,6 +11,9 @@ sudo ./iso/build.sh
 # Pin a specific image so the TUI skips the image prompt.
 sudo DEBKNIFE_IMAGE=ghcr.io/projectbluefin/dakota:stable ./iso/build.sh
 
+# Bake an offline OCI layout directory into the ISO for network-free installs.
+sudo DEBKNIFE_OFFLINE_IMAGE=/path/to/oci-layout ./iso/build.sh
+
 # Bake a full preseed config (including unattended installs).
 sudo DEBKNIFE_CONFIG=/path/to/preseed.toml ./iso/build.sh
 ```
@@ -51,6 +54,9 @@ root_ssh_keys = ["ssh-ed25519 AAAA... user@host"]
 debknife --config /live/debknife/config.toml --unattended
 debknife --print-plan --image ghcr.io/projectbluefin/dakota:stable --disk /dev/sda
 debknife --dry-run --config preseed.toml
+
+# Offline install from an image baked into the ISO or cached in podman storage.
+debknife --offline --config /etc/debknife/config.toml --unattended
 ```
 
 Config precedence: `/etc/debknife/config.toml` (baked into ISO) → `/live/debknife/config.toml` (override on booted media) → `--config` files → CLI overrides.

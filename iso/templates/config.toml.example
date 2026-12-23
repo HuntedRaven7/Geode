@@ -9,6 +9,8 @@
 # Only used with --unattended:
 auto_install = false
 # acknowledge_destructive = false  # required for unattended disk wipe (booted media never allowed)
+# offline = false                  # use a cached image or local OCI store (no network)
+# copy_network_profiles = true     # copy live Wi-Fi/Ethernet profiles into the installed OS
 # install_mode = "guided"   # or "manual" for custom partitioning
 # disk = "/dev/sda"
 # filesystem = ""           # empty = follow image's bootc install config

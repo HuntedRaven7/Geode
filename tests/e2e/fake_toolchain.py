@@ -35,6 +35,25 @@ def main() -> int:
         print(f"simulated {tool} failure", file=sys.stderr)
         return 1
 
+    if tool == "podman" and argv[:2] == ["image", "inspect"]:
+        arch = os.environ.get("FAKE_LOCAL_ARCH", "amd64")
+        print(
+            json.dumps(
+                [
+                    {
+                        "Architecture": arch,
+                        "Os": "linux",
+                        "Id": "sha256:" + "c" * 64,
+                        "Config": {"Labels": {"org.opencontainers.image.title": "cached-bootc"}},
+                    }
+                ]
+            )
+        )
+        return 0
+
+    if tool == "skopeo" and argv[:1] == ["copy"]:
+        return 0
+
     if tool == "skopeo":
         arch = os.environ.get("FAKE_SKOPEO_ARCH", "amd64")
         digest = os.environ.get("FAKE_SKOPEO_DIGEST", "sha256:" + "a" * 64)

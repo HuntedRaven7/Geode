@@ -63,16 +63,18 @@ def dedup_keys(config: Config) -> list[str]:
 
 
 CONTAINER_KEYS_PATH = "/run/debknife/authorized_keys"
+OFFLINE_TAG = "localhost/debknife/offline:latest"
 
 
-def bootc_flags(config: Config) -> list[str]:
+def bootc_flags(config: Config, *, target_imgref: str | None = None) -> list[str]:
     """Flags shared by both ``bootc install to-disk`` and ``to-filesystem``."""
     flags: list[str] = []
     keys = dedup_keys(config)
     if keys:
         flags.append(f"--root-ssh-authorized-keys={CONTAINER_KEYS_PATH}")
-    if config.target_imgref:
-        flags.append(f"--target-imgref={config.target_imgref}")
+    imgref = config.target_imgref or target_imgref
+    if imgref:
+        flags.append(f"--target-imgref={imgref}")
     if config.bootloader:
         flags.append(f"--bootloader={config.bootloader}")
     for karg in config.kargs:
@@ -80,8 +82,72 @@ def bootc_flags(config: Config) -> list[str]:
     return flags
 
 
+def boot_stack(config: Config, inspection: ImageInspection | None = None) -> tuple[str, str, bool]:
+    """Infer the boot stack and external layout from the image/config.
+
+    Returns ``(stack, esp_size, separate_boot)``:
+    - systemd-boot/UKI (composefs, e.g. Dakota): 2 GiB ESP, no separate /boot.
+    - GRUB2 (e.g. Bluefin/Bazzite): 512 MiB ESP + ext4 /boot (GRUB cannot read
+      modern XFS features, and bootupctl needs the /boot UUID on a raw device).
+    """
+    systemd = config.bootloader in ("systemd", "ukiboot") or (
+        config.bootloader != "grub" and inspection is not None and inspection.backend == "composefs"
+    )
+    esp_size = "2G" if systemd else "512M"
+    separate_boot = config.bootloader == "grub" or (not systemd and config.filesystem == "xfs")
+    return ("systemd-boot" if systemd else "grub2", esp_size, separate_boot)
+
+
+def image_source_steps(config: Config, ref: ImageRef) -> tuple[list[Step], str, str | None]:
+    """Prepare the container image for podman; return (steps, image, day2_imgref)."""
+    auth = auth_args(config.pull_secret)
+    if ref.transport == "docker":
+        if config.offline:
+            return (
+                [
+                    Step(
+                        "check-local-image",
+                        ("podman", "image", "exists", ref.podman_ref),
+                        "Verify the image is cached locally for offline install",
+                    )
+                ],
+                ref.podman_ref,
+                None,
+            )
+        return (
+            [
+                Step(
+                    "pull",
+                    ("podman", "pull", *auth, *tls_args(ref), ref.podman_ref),
+                    "Pull the target bootc container image",
+                    sensitive=bool(config.pull_secret),
+                )
+            ],
+            ref.podman_ref,
+            None,
+        )
+
+    if ref.transport == "containers-storage":
+        local_name = ref.raw.split(":", 1)[1]
+        return [], local_name, config.target_imgref or ref.canonical
+
+    # Local OCI/dir/oci-archive image baked into the live ISO: import it into
+    # podman storage under a local tag while keeping the registry ref for updates.
+    return (
+        [
+            Step(
+                "import-local-image",
+                ("skopeo", "copy", ref.skopeo_ref, f"containers-storage:{OFFLINE_TAG}"),
+                "Import the offline OCI image into podman container storage",
+            )
+        ],
+        OFFLINE_TAG,
+        config.target_imgref or (ref.canonical if ref.transport == "docker" else None),
+    )
+
+
 def _container_argv(
-    ref: ImageRef,
+    image: str,
     *,
     staging: bool = True,
     target_root: str | None = None,
@@ -91,7 +157,7 @@ def _container_argv(
         argv.extend(["-v", f"{STAGING_PLACEHOLDER}:/run/debknife:ro"])
     if target_root:
         argv.extend(["-v", f"{target_root}:{target_root}"])
-    argv.append(ref.podman_ref)
+    argv.append(image)
     return argv
 
 
@@ -126,22 +192,16 @@ def build_plan(
     ref = parse_image_ref(config.image)
     disk = validate_device(config.disk or "")
     mode = config.effective_install_mode()
-    auth = auth_args(config.pull_secret)
     keys = dedup_keys(config)
     stage_files: dict[str, str] = {}
     if keys:
         stage_files["authorized_keys"] = "\n".join(keys) + "\n"
-    flags = bootc_flags(config)
 
-    steps: list[Step] = []
-    steps.append(
-        Step(
-            "pull",
-            ("podman", "pull", *auth, *tls_args(ref), ref.podman_ref),
-            "Pull the target bootc container image",
-            sensitive=bool(config.pull_secret),
-        )
-    )
+    source_steps, image, day2_imgref = image_source_steps(config, ref)
+    flags = bootc_flags(config, target_imgref=day2_imgref)
+    _, esp_size, stack_separate_boot = boot_stack(config, inspection)
+
+    steps: list[Step] = list(source_steps)
 
     layout: DiskLayout | None = None
     if mode == "guided" and config.encryption != "luks":
@@ -154,7 +214,7 @@ def build_plan(
             Step(
                 "bootc-install",
                 (
-                    *_container_argv(ref),
+                    *_container_argv(image),
                     "bootc",
                     "install",
                     "to-disk",
@@ -188,12 +248,13 @@ def build_plan(
     else:
         filesystem = config.filesystem or "ext4"
         luks = config.encryption == "luks"
-        separate_boot = luks
+        separate_boot = luks or stack_separate_boot
         layout = build_layout(
             disk,
             uefi=uefi,
             separate_boot=separate_boot,
             home=False,
+            esp_size=esp_size,
             arch=arch,
         )
         root_raw = layout.raw_device_for("root")
@@ -324,7 +385,7 @@ def build_plan(
             Step(
                 "bootc-install",
                 (
-                    *_container_argv(ref, target_root=target_root),
+                    *_container_argv(image, target_root=target_root),
                     "bootc",
                     "install",
                     "to-filesystem",

@@ -355,3 +355,37 @@ def inspect_image(
             "composefs/ostree backend not detected from image; bootc will select at install time"
         )
     return inspection
+
+
+def inspect_local_image(
+    runner: CommandRunner, raw_ref: str, *, pull_secret: str | Path | None = None
+) -> ImageInspection:
+    """Validate an image already cached in podman storage (offline installs)."""
+    ref = parse_image_ref(raw_ref)
+    arch = expected_oci_arch()
+    result = runner.run(["podman", "image", "inspect", ref.podman_ref], check=False)
+    if result.returncode != 0:
+        raise ImageCheckError(
+            f"image {ref.canonical} is not cached locally for offline install: "
+            f"{result.stderr.strip() or 'not found'}"
+        )
+    try:
+        data = json.loads(result.stdout)
+        info: dict[str, Any] = data[0] if isinstance(data, list) else data
+    except (json.JSONDecodeError, IndexError, KeyError) as exc:
+        raise ImageCheckError(f"invalid podman image inspect output: {exc}") from exc
+    found_arch = str(info.get("Architecture", ""))
+    found_os = str(info.get("Os", ""))
+    if found_os and found_os != "linux":
+        raise ImageCheckError(f"image OS is {found_os!r}, expected 'linux'")
+    if found_arch and found_arch != arch:
+        raise ImageCheckError(f"image architecture is {found_arch!r}, host is {arch!r}")
+    config = info.get("Config") or {}
+    return ImageInspection(
+        ref=ref,
+        digest=str(info.get("Id", "")),
+        architecture=found_arch or arch,
+        os=found_os or "linux",
+        labels={str(k): str(v) for k, v in (config.get("Labels") or {}).items()},
+        warnings=["offline install: bootc will determine the storage backend at install time"],
+    )
