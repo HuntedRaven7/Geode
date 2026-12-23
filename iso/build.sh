@@ -69,7 +69,7 @@ main() {
     apt-get update -qq
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       live-build debootstrap xorriso squashfs-tools curl gnupg python3 ca-certificates \
-      dpkg-dev
+      dpkg-dev debhelper dh-python pybuild-plugin-pyproject python3-setuptools
   fi
   for tool in lb debootstrap gpg curl python3 sed sha256sum; do
     need "$tool"
