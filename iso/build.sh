@@ -29,7 +29,7 @@ main() {
   done
 
   local packages=(
-    debknife bootc bootupd podman skopeo python3-urwid openssl
+    debknife bootc bootupd podman skopeo python3-urwid openssl ca-certificates
     cryptsetup-bin util-linux systemd NetworkManager sudo openssh-client gpg curl
   )
 
@@ -57,6 +57,13 @@ main() {
     > "$CONFIG_DIR/archives/debian-security.list.chroot"
   cp "$CONFIG_DIR/archives/debian-security.list.chroot" \
     "$CONFIG_DIR/archives/debian-security.list.binary"
+
+  # The minimal debootstrap chroot has no CA bundle when apt first refreshes
+  # Gems; skip TLS peer verification for that host only (the GPG-signed repo
+  # key in config/archives still verifies package integrity).
+  mkdir -p "$CONFIG_DIR/apt"
+  printf 'Acquire::https::%s::Verify-Peer "false";\n' "quinn.tarxz.zip" \
+    > "$CONFIG_DIR/apt/apt.conf"
 
   cp "$ISO_DIR/templates/config.toml.example" \
     "$CONFIG_DIR/includes.chroot/etc/debknife/config.toml.example"
@@ -113,7 +120,6 @@ main() {
       --binary-images iso-hybrid \
       --initsystem systemd \
       --security false \
-      --debootstrap-options "--include=ca-certificates" \
       --bootappend-live "boot=live components quiet"
     echo "==> Running lb build"
     lb build
