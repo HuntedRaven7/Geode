@@ -23,6 +23,21 @@ See [`iso/templates/config.toml.example`](iso/templates/config.toml.example). Ke
 
 Unattended installs are triggered explicitly with `--unattended` (or `auto_install = true` in config), never implicitly.
 
+## User creation & credentials
+
+debknife requires **either** `root_ssh_keys` **or** a `username` plus `user_ssh_keys`/`user_password` (or `user_password_hash`) before an install is allowed. Root SSH keys are handed to bootc via `--root-ssh-authorized-keys`, which installs a tmpfiles rule so they are present on every boot even if `/root` is a tmpfs.
+
+A non-root user is optional. When `username` is set, debknife appends entries to the installed deployment's `/etc/passwd`, `/etc/shadow`, and `/etc/group` (via `bootc install mount --sysroot … --latest` before `bootc install finalize`):
+
+- UID starting at 1000 (skipping UIDs already in `/etc/passwd`), primary group = UID, home `/home/<username>`, shell `/bin/bash`.
+- Added to `user_groups` (default `["sudo", "wheel"]`); missing groups are created with the next free GID.
+- Password is hashed with `openssl passwd -6 -stdin` at install time, or supplied pre-hashed as `user_password_hash` (useful for unattended preseeds).
+- If `user_ssh_keys` is set, `home/<user>/.ssh/authorized_keys` (0600) and `home/<user>/.ssh` (0700) are written.
+
+**Current limitations (intentional for now):**
+- `user_ssh_keys` and `user_groups` are **TOML-only**; the TUI's "User & keys" screen provides `Username`, `User password`, and **root** SSH public keys (not per-user keys or group selection).
+- If a user is created with only a password (no `user_ssh_keys`), `/home/<username>` is **not** created during installation — only writing `.ssh/authorized_keys` creates the home directory today. There is no `/etc/skel` population, `useradd`/`chroot`, custom UID/GECOS/shell, or password-aging/expiry configuration.
+
 ```sh
 debknife --config /live/debknife/config.toml --unattended
 debknife --print-plan --image ghcr.io/projectbluefin/dakota:stable --disk /dev/sda
