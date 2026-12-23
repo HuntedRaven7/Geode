@@ -1,7 +1,0 @@
-#!/bin/sh
-# Install the signed Gems APT keyring so bootc/bootupd resolve during live-build.
-set -eu
-. /etc/debknife/gems-repo.env
-install -m 0755 -d /etc/apt/keyrings
-curl -fsSL "$GEMS_REPO_URL/repo.gpg" | gpg --dearmor -o /etc/apt/keyrings/gems.gpg
-apt-get update

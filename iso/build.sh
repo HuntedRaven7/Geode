@@ -28,22 +28,27 @@ main() {
   done
 
   mkdir -p "$BUILD_DIR/artifacts"
-  local packages="debknife bootc bootupd podman skopeo python3-urwid openssl cryptsetup-bin util-linux systemd NetworkManager sudo openssh-client gpg curl"
+  local packages=(
+    debknife bootc bootupd podman skopeo python3-urwid openssl
+    cryptsetup-bin util-linux systemd NetworkManager sudo openssh-client gpg curl
+  )
 
   echo "==> Configuring live-build ($DEBIAN_SUITE, amd64, Gems: $GEMS_REPO_URL)"
   rm -rf "$CONFIG_DIR" "$BUILD_DIR/chroot" "$BUILD_DIR/binary"
-  mkdir -p "$CONFIG_DIR/includes.chroot/etc/apt/sources.list.d" \
-           "$CONFIG_DIR/includes.chroot/etc/apt/keyrings" \
+  mkdir -p "$CONFIG_DIR/archives" \
+           "$CONFIG_DIR/package-lists" \
            "$CONFIG_DIR/includes.chroot/etc/debknife" \
            "$CONFIG_DIR/includes.chroot/root" \
-           "$CONFIG_DIR/hooks/live"
+           "$CONFIG_DIR/includes.chroot/etc/systemd/system/getty@tty1.service.d"
 
+  # Gems APT source + armored signing key must be in config/archives so live-build
+  # installs them in the chroot BEFORE resolving package lists.
   sed "s|@GEMS_REPO_URL@|$GEMS_REPO_URL|g; s|@GEMS_SUITE@|$GEMS_SUITE|g" \
     "$ISO_DIR/templates/gems.list.chroot" \
-    > "$CONFIG_DIR/includes.chroot/etc/apt/sources.list.d/gems.list"
-  sed "s|@GEMS_REPO_URL@|$GEMS_REPO_URL|g" \
-    "$ISO_DIR/templates/gems-repo.env" \
-    > "$CONFIG_DIR/includes.chroot/etc/debknife/gems-repo.env"
+    > "$CONFIG_DIR/archives/gems.list.chroot"
+  cp "$CONFIG_DIR/archives/gems.list.chroot" "$CONFIG_DIR/archives/gems.list.binary"
+  curl -fsSL "$GEMS_REPO_URL/repo.gpg" -o "$CONFIG_DIR/archives/gems.key.chroot"
+  cp "$CONFIG_DIR/archives/gems.key.chroot" "$CONFIG_DIR/archives/gems.key.binary"
 
   cp "$ISO_DIR/templates/config.toml.example" \
     "$CONFIG_DIR/includes.chroot/etc/debknife/config.toml.example"
@@ -68,18 +73,12 @@ main() {
       > "$CONFIG_DIR/includes.chroot/etc/debknife/config.toml"
   fi
 
-  cp "$ISO_DIR/templates/debknife-autostart.bashrc" \
-    "$CONFIG_DIR/includes.chroot/root/.bashrc"
-  mkdir -p "$CONFIG_DIR/includes.chroot/etc/systemd/system/getty@tty1.service.d" \
-           "$CONFIG_DIR/package-lists"
+  cp "$ISO_DIR/templates/debknife-autostart.bashrc" "$CONFIG_DIR/includes.chroot/root/.bashrc"
   cp "$ISO_DIR/templates/override.conf" \
     "$CONFIG_DIR/includes.chroot/etc/systemd/system/getty@tty1.service.d/override.conf"
-  : > "$CONFIG_DIR/package-lists/none.list.chroot"
-  cp "$ISO_DIR/hooks/10-gems-key.hook.chroot" "$CONFIG_DIR/hooks/live/"
-  chmod +x "$CONFIG_DIR/hooks/live/10-gems-key.hook.chroot"
 
   if [[ -n "$DEBKNIFE_LOCAL_DEB" ]]; then
-    packages="${packages/debknife /}"
+    packages=("${packages[@]/debknife}")
     mkdir -p "$CONFIG_DIR/packages.chroot"
     if [[ "$DEBKNIFE_LOCAL_DEB" == "1" ]]; then
       need dpkg-buildpackage
@@ -95,17 +94,14 @@ main() {
     echo "==> Using debknife from Gems ($GEMS_REPO_URL $GEMS_SUITE)"
   fi
 
+  printf '%s\n' "${packages[@]}" > "$CONFIG_DIR/package-lists/debknife.list.chroot"
+
   lb config \
     --distribution "$DEBIAN_SUITE" \
     --architectures amd64 \
     --binary-images iso-hybrid \
     --initsystem systemd \
-    --bootappend-live "boot=live components quiet" \
-    --apt-source-archives false \
-    --cache-packages true \
-    --packages "$packages" \
-    --package-lists "none" \
-    --firmware-chroot false
+    --bootappend-live "boot=live components quiet"
 
   echo "==> Running lb build"
   (cd "$BUILD_DIR" && lb build)
