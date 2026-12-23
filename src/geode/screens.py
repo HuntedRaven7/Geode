@@ -13,7 +13,7 @@ from .config import Config, is_valid_ssh_key
 from .disks import list_disks
 from .image import ImageInspection
 
-log = logging.getLogger("debknife.screens")
+log = logging.getLogger("geode.screens")
 
 PALETTE = [
     ("header", "white", "dark blue", "bold"),
@@ -32,7 +32,7 @@ PALETTE = [
 def heading(title: str, subtitle: str = "") -> urwid.Widget:
     return urwid.Pile(
         [
-            urwid.AttrMap(urwid.Text(f" debknife :: {title}", align="left"), "header"),
+            urwid.AttrMap(urwid.Text(f" Geode :: {title}", align="left"), "header"),
             urwid.Text(f" {subtitle}" if subtitle else ""),
             urwid.Divider(),
         ]

@@ -1,6 +1,6 @@
-# debknife ISO configuration
-# Copy to /etc/debknife/config.toml (baked into ISO) or
-# /live/debknife/config.toml (override on booted media).
+# geode ISO configuration
+# Copy to /etc/geode/config.toml (baked into ISO) or
+# /live/geode/config.toml (override on booted media).
 #
 # When image is unset, the TUI prompts: "insert container: "
 # Example: image = "ghcr.io/projectbluefin/dakota:stable"
@@ -16,7 +16,7 @@ auto_install = false
 # filesystem = ""           # empty = follow image's bootc install config
 # encryption = "none"       # "luks" (manual mode) or "tpm2-luks" (guided)
 # luks_passphrase = ""
-# hostname = "debknife"
+# hostname = "geode"
 # locale = "en_US.UTF-8"
 # timezone = "UTC"
 # keymap = "us"
@@ -25,6 +25,6 @@ auto_install = false
 # root_ssh_keys = ["ssh-ed25519 AAAA... user@host"]
 # user_ssh_keys = []            # TOML only; creates /home/<user>/.ssh/authorized_keys
 # user_groups = ["sudo", "wheel"]  # TOML only
-# pull_secret = "/run/debknife/auth.json"
+# pull_secret = "/run/geode/auth.json"
 # kargs = []
 # reboot = false

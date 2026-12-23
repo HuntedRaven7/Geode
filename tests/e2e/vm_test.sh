@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Real QEMU/KVM end-to-end install test for a built debknife live ISO.
+# Real QEMU/KVM end-to-end install test for a built geode live ISO.
 # Boots the ISO, runs an unattended install onto a scratch disk, reboots into
 # the installed system, and verifies it over SSH via tests/e2e/vm_verify.sh.
 set -euo pipefail
@@ -48,7 +48,7 @@ trap cleanup EXIT
 
 ssh-keygen -t ed25519 -N "" -f "$TMP/id_ed25519" -q
 PUBKEY="$(cat "$TMP/id_ed25519.pub")"
-HASH="$(openssl passwd -6 -stdin <<< "debknife-e2e")"
+HASH="$(openssl passwd -6 -stdin <<< "geode-e2e")"
 
 cat > "$TMP/preseed.toml" <<EOF
 image = "$IMAGE"
@@ -56,7 +56,7 @@ disk = "/dev/vda"
 auto_install = true
 acknowledge_destructive = true
 reboot = true
-hostname = "debknife-vm"
+hostname = "geode-vm"
 username = "e2e"
 user_password_hash = "$HASH"
 root_ssh_keys = ["$PUBKEY"]
@@ -66,8 +66,8 @@ EOF
 
 if [[ "$BUILD_ISO" == "1" || -z "$ISO" ]]; then
   echo "==> Building live ISO with preseed (image: $IMAGE)"
-  sudo env DEBKNIFE_CONFIG="$TMP/preseed.toml" "$ROOT/iso/build.sh"
-  ISO="$(find "$ROOT/iso/build" -maxdepth 1 -name 'debknife-*.iso' \
+  sudo env GEODE_CONFIG="$TMP/preseed.toml" "$ROOT/iso/build.sh"
+  ISO="$(find "$ROOT/iso/build" -maxdepth 1 -name 'geode-*.iso' \
     -printf '%T@ %p\n' | sort -nr | head -1 | cut -d' ' -f2-)"
 fi
 [[ -f "$ISO" ]] || { echo "ISO not found: $ISO" >&2; exit 1; }

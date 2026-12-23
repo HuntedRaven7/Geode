@@ -6,13 +6,13 @@ import pytest
 import urwid
 
 from conftest import VALID_KEY
-from debknife import cli
-from debknife.app import App
-from debknife.config import Config
-from debknife.image import ImageCheckError
-from debknife.installer import Installer
-from debknife.runner import DryRunRunner, SubprocessRunner
-from debknife.screens import parse_ssh_keys
+from geode import cli
+from geode.app import App
+from geode.config import Config
+from geode.image import ImageCheckError
+from geode.installer import Installer
+from geode.runner import DryRunRunner, SubprocessRunner
+from geode.screens import parse_ssh_keys
 
 
 def test_installer_check_image_requires_image():

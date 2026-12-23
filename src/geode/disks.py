@@ -54,7 +54,7 @@ class DiskLayout:
     partitions: tuple[Partition, ...]
     sfdisk_script: str
 
-    def device_for(self, name: str, luks_mapper: str = "debknife-root") -> str:
+    def device_for(self, name: str, luks_mapper: str = "geode-root") -> str:
         for part in self.partitions:
             if part.name == name:
                 if name == "root" and luks_mapper:

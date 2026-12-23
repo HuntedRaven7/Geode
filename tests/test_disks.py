@@ -5,7 +5,7 @@ import json
 import pytest
 
 from conftest import ScriptedRunner
-from debknife.disks import (
+from geode.disks import (
     BIOS_BOOT_GUID,
     ESP_GUID,
     HOME_GUID,
@@ -46,7 +46,7 @@ def test_manual_bios_luks_layout():
     assert layout.partitions[0].type_guid == BIOS_BOOT_GUID
     assert layout.partitions[-1].type_guid == HOME_GUID
     assert layout.raw_device_for("boot") == "/dev/nvme0n1p3"
-    assert layout.device_for("root", luks_mapper="debknife-root") == "/dev/mapper/debknife-root"
+    assert layout.device_for("root", luks_mapper="geode-root") == "/dev/mapper/geode-root"
     assert layout.raw_device_for("root") == "/dev/nvme0n1p4"
 
 

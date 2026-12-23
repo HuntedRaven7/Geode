@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Executable shims for external tools used by debknife (no real disk touched).
+"""Executable shims for external tools used by geode (no real disk touched).
 
 Copy or symlink this file under names like ``skopeo``, ``podman``, ``sfdisk``, etc.,
 into a temporary bin directory prepended to PATH. Each call is appended as JSON
@@ -15,7 +15,7 @@ import shutil
 import sys
 from pathlib import Path
 
-LOG = Path(os.environ.get("FAKE_TOOLCHAIN_LOG", "/tmp/opencode/debknife-tools.jsonl"))
+LOG = Path(os.environ.get("FAKE_TOOLCHAIN_LOG", "/tmp/opencode/geode-tools.jsonl"))
 CAPTURE = os.environ.get("FAKE_CAPTURE_DIR")
 
 
@@ -147,7 +147,7 @@ def main() -> int:
         return 0
 
     if tool == "umount" and CAPTURE and len(argv) >= 2:
-        # Capture the deployment after debknife has injected machine config.
+        # Capture the deployment after geode has injected machine config.
         mounted = Path(argv[-1])
         if mounted.is_dir() and (mounted / "etc/passwd").exists():
             dest = Path(CAPTURE) / "deployment"

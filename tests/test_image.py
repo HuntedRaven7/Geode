@@ -5,7 +5,7 @@ import json
 import pytest
 
 from conftest import ScriptedRunner
-from debknife.image import (
+from geode.image import (
     COMPOSEFS_MARKER,
     OSTREE_MARKERS,
     ImageCheckError,

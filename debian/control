@@ -1,19 +1,19 @@
-Source: debknife
+Source: geode
 Section: admin
 Priority: optional
-Maintainer: debknife contributors <debknife@local>
+Maintainer: Geode contributors <geode@local>
 Build-Depends: debhelper-compat (= 13), dh-python, pybuild-plugin-pyproject,
  python3-all, python3-setuptools, python3-urwid
 Standards-Version: 4.7.0
 Rules-Requires-Root: no
 Homepage: https://github.com/HuntedRaven7/Gems
 
-Package: debknife
+Package: geode
 Architecture: all
 Depends: ${python3:Depends}, ${misc:Depends}, python3-urwid, podman, skopeo,
  cryptsetup-bin, util-linux, openssl, coreutils, sudo
 Description: Archinstall-style TUI installer for bootc composefs images
- debknife boots from a Debian 13 live ISO, checks a bootc-compatible container
+ Geode boots from a Debian 13 live ISO, checks a bootc-compatible container
  image from any OCI registry, partitions the target disk (GPT/DPS, optional
  LUKS), and invokes bootc install to-disk or to-filesystem. Machine-local
  configuration such as hostname, locale, users and SSH keys is injected into

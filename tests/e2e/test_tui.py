@@ -6,9 +6,9 @@ import pytest
 import urwid
 
 from conftest import HASH, VALID_KEY, apply_fake_env
-from debknife.app import App
-from debknife.config import Config
-from debknife.runner import SubprocessRunner
+from geode.app import App
+from geode.config import Config
+from geode.runner import SubprocessRunner
 
 pytestmark = pytest.mark.e2e
 

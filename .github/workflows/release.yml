@@ -22,7 +22,7 @@ jobs:
       - run: |
           dpkg-buildpackage -us -uc -b
           mkdir -p artifacts
-          cp ../debknife_*.deb artifacts/
+          cp ../geode_*.deb artifacts/
       - uses: actions/upload-artifact@v4
         with:
           name: release-deb
@@ -39,7 +39,7 @@ jobs:
           sudo apt-get install -y podman
       - name: Build Debian 13 live ISO
         run: |
-          env DEBKNIFE_IMAGE="${{ vars.DEBKNIFE_DEFAULT_IMAGE }}" ./iso/build.sh
+          env GEODE_IMAGE="${{ vars.GEODE_DEFAULT_IMAGE }}" ./iso/build.sh
           mkdir -p artifacts
           cp iso/build/*.iso iso/build/*.sha256 artifacts/
       - uses: actions/upload-artifact@v4

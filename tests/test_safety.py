@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from conftest import ScriptedRunner
-from debknife.safety import (
+from geode.safety import (
     SafetyError,
     booted_disks,
     check_target_disk,

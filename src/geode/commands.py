@@ -62,8 +62,8 @@ def dedup_keys(config: Config) -> list[str]:
     )
 
 
-CONTAINER_KEYS_PATH = "/run/debknife/authorized_keys"
-OFFLINE_TAG = "localhost/debknife/offline:latest"
+CONTAINER_KEYS_PATH = "/run/geode/authorized_keys"
+OFFLINE_TAG = "localhost/geode/offline:latest"
 
 
 def bootc_flags(config: Config, *, target_imgref: str | None = None) -> list[str]:
@@ -154,7 +154,7 @@ def _container_argv(
 ) -> list[str]:
     argv = list(BOOTC_CONTAINER_ARGS)
     if staging:
-        argv.extend(["-v", f"{STAGING_PLACEHOLDER}:/run/debknife:ro"])
+        argv.extend(["-v", f"{STAGING_PLACEHOLDER}:/run/geode:ro"])
     if target_root:
         argv.extend(["-v", f"{target_root}:{target_root}"])
     argv.append(image)
@@ -178,7 +178,7 @@ def build_plan(
     *,
     uefi: bool = True,
     arch: str | None = None,
-    target_root: str = "/mnt/debknife-target",
+    target_root: str = "/mnt/geode-target",
     staging_dir: str = STAGING_PLACEHOLDER,
 ) -> InstallPlan:
     """Build a deterministic, shell-free command plan for ``config``.
@@ -258,7 +258,7 @@ def build_plan(
             arch=arch,
         )
         root_raw = layout.raw_device_for("root")
-        root_dev = layout.device_for("root", luks_mapper="debknife-root" if luks else "")
+        root_dev = layout.device_for("root", luks_mapper="geode-root" if luks else "")
         esp_dev = layout.raw_device_for("esp")
 
         steps.append(
@@ -312,7 +312,7 @@ def build_plan(
             steps.append(
                 Step(
                     "luks-open",
-                    ("cryptsetup", "open", root_raw, "debknife-root", "--key-file", keyfile),
+                    ("cryptsetup", "open", root_raw, "geode-root", "--key-file", keyfile),
                     "Open encrypted root",
                     sensitive=True,
                 )
@@ -409,7 +409,7 @@ def build_plan(
     steps.append(Step("umount-target", ("umount", "-R", target_root), "Unmount target filesystem"))
     if config.encryption == "luks":
         steps.append(
-            Step("luks-close", ("cryptsetup", "close", "debknife-root"), "Close encrypted root")
+            Step("luks-close", ("cryptsetup", "close", "geode-root"), "Close encrypted root")
         )
 
     return InstallPlan(

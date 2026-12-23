@@ -10,7 +10,7 @@ htmlcov/
 dist/
 build/
 debian/.debhelper/
-debian/debknife/
+debian/geode/
 debian/*.debhelper.log
 debian/*.substvars
 debian/files
