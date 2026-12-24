@@ -37,7 +37,7 @@ func TestParseImageRef(t *testing.T) {
 func TestBackendDetectionWithWhiteouts(t *testing.T) {
 	layers := [][]string{
 		{"/usr/bin/bootc", ComposefsMarker, "/usr/lib/bootc/x.efi"},
-		{".wh." + strings.TrimPrefix(ComposefsMarker, "/"), "/etc/ostree/prepare-root.conf"},
+		{"/usr/lib/composefs/.wh.setup-root-conf.toml", "/etc/ostree/prepare-root.conf"},
 	}
 	markers := DetectBackendFromLayers(layers)
 	if !markers.HasBootcBinary || markers.HasComposefsMarker || !markers.HasOSTreePrepareRoot {

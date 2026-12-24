@@ -135,6 +135,9 @@ func ParseImageRef(raw string) (ImageRef, error) {
 			return ImageRef{}, fmt.Errorf("invalid tag: %q", tag)
 		}
 	}
+	if strings.Contains(name, ":") {
+		return ImageRef{}, fmt.Errorf("invalid image reference: %q", value)
+	}
 	parts := strings.Split(name, "/")
 	if len(parts) == 0 || slices.Contains(parts, "") {
 		return ImageRef{}, fmt.Errorf("invalid image reference: %q", value)
