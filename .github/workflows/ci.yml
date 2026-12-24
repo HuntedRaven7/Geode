@@ -109,6 +109,18 @@ jobs:
           name: coverage-xml
           path: coverage.xml
 
+  go-integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - run: sudo apt-get update && sudo apt-get install -y skopeo
+      - name: Real skopeo against local OCI registry
+        run: go test -tags=integration -count=1 ./internal/image
+
   integration:
     runs-on: ubuntu-latest
     steps:
