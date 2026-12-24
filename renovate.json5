@@ -11,7 +11,7 @@
   prConcurrentLimit: 5,
   rangeStrategy: "bump",
   enabledManagers: [
-    "pep621",
+    "gomod",
     "github-actions",
     "regex",
   ],
@@ -28,9 +28,8 @@
   ],
   packageRules: [
     {
-      matchManagers: ["pep621"],
-      groupName: "python dev dependencies",
-      matchDepTypes: ["optionalDependencies"],
+      matchManagers: ["gomod"],
+      groupName: "go dependencies",
     },
     {
       matchManagers: ["github-actions"],

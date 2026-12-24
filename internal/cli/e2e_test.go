@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -28,14 +29,13 @@ func setupFakeToolchain(t *testing.T) (string, string) {
 	logPath := filepath.Join(bin, "tools.jsonl")
 	capture := t.TempDir()
 	nmDir := t.TempDir()
-	source := filepath.Join("..", "..", "tests", "e2e", "fake_toolchain.py")
-	data, err := os.ReadFile(source)
-	if err != nil {
-		t.Fatalf("read fake toolchain: %v", err)
+	toolBin := filepath.Join(bin, "faketool")
+	build := exec.Command("go", "build", "-o", toolBin, "../../tests/e2e/faketool")
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("build fake toolchain: %v\n%s", err, out)
 	}
 	for _, tool := range fakeTools {
-		path := filepath.Join(bin, tool)
-		if err := os.WriteFile(path, data, 0o755); err != nil {
+		if err := os.Symlink(toolBin, filepath.Join(bin, tool)); err != nil {
 			t.Fatal(err)
 		}
 	}

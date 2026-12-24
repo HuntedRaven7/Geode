@@ -68,15 +68,15 @@ main() {
     echo "==> Installing live-build toolchain in container"
     apt-get update -qq
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-      live-build debootstrap xorriso squashfs-tools curl gnupg python3 ca-certificates \
-      dpkg-dev debhelper dh-python pybuild-plugin-pyproject python3-setuptools
+      live-build debootstrap xorriso squashfs-tools curl gnupg ca-certificates \
+      dpkg-dev debhelper build-essential golang-go
   fi
-  for tool in lb debootstrap gpg curl python3 sed sha256sum; do
+  for tool in lb debootstrap gpg curl sed sha256sum; do
     need "$tool"
   done
 
   local packages=(
-    geode bootc bootupd podman skopeo python3-urwid openssl ca-certificates
+    geode bootc bootupd podman skopeo openssl ca-certificates
     cryptsetup-bin util-linux systemd network-manager sudo openssh-client gpg curl
   )
 
@@ -138,7 +138,7 @@ main() {
     mkdir -p "$CONFIG_DIR/packages.chroot"
     if [[ "$GEODE_LOCAL_DEB" == "1" ]]; then
       echo "==> Building local geode Debian package"
-      (cd "$ROOT" && dpkg-buildpackage -us -uc -b -d)
+      (cd "$ROOT" && dpkg-buildpackage -us -uc -b)
       cp "$ROOT"/../geode_*.deb "$BUILD_DIR/artifacts/"
       cp "$BUILD_DIR/artifacts"/geode_*.deb "$CONFIG_DIR/packages.chroot/"
     else

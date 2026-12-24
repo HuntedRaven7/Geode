@@ -1,7 +1,18 @@
 #!/usr/bin/make -f
 
+export CGO_ENABLED=0
+export GOFLAGS=-trimpath
+
 %:
-	dh $@ --with python3 --buildsystem=pybuild
+	dh $@
+
+override_dh_auto_build:
+	mkdir -p debian/.geode-build
+	go build -buildvcs=false -ldflags="-s -w" -o debian/.geode-build/geode ./cmd/geode
+
+override_dh_auto_install:
+	install -d debian/geode/usr/bin
+	install -m 0755 debian/.geode-build/geode debian/geode/usr/bin/geode
 
 override_dh_auto_test:
-	# Full unit/property/e2e suite runs in CI via pytest; skip during package builds.
+	# Full Go unit/property/e2e suite runs in CI via go test -race ./...
