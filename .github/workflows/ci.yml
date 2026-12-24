@@ -31,16 +31,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.13'
-          cache: pip
-          cache-dependency-path: pyproject.toml
-      - run: python -m pip install -e '.[dev]'
-      - name: Ruff lint and format
-        run: |
-          ruff check src tests
-          ruff format --check src tests
       - name: Shellcheck and shell syntax
         run: |
           bash -n iso/build.sh
@@ -50,14 +40,6 @@ jobs:
           shellcheck -x -P iso -s bash iso/build.sh
           shellcheck -s bash tests/e2e/vm_test.sh
           shellcheck -s bash tests/e2e/vm_verify.sh
-      - name: Validate TOML configs
-        run: |
-          python -c "
-          import tomllib
-          from pathlib import Path
-          for p in [Path('pyproject.toml'), Path('iso/templates/config.toml.example')]:
-              tomllib.loads(p.read_text())
-          "
       - name: Validate Renovate configuration
         continue-on-error: true
         run: npx --yes --package renovate -- renovate-config-validator
@@ -76,38 +58,10 @@ jobs:
           test -z "$(gofmt -l .)"
       - name: Vet
         run: go vet ./...
-      - name: Unit and property-based tests
+      - name: Unit, property-based, and fake-toolchain e2e tests
         run: go test -race -count=1 ./...
-      - uses: actions/upload-artifact@v4
-        with:
-          name: go-mod-files
-          path: |
-            go.mod
-            go.sum
-
-  test:
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ['3.11', '3.12', '3.13', '3.14']
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python-version }}
-          cache: pip
-          cache-dependency-path: pyproject.toml
-      - run: python -m pip install -e '.[dev]'
-      - name: Run unit, property-based, and e2e tests with coverage
-        run: pytest --cov=geode --cov-report=term-missing --cov-report=xml
-      - name: Re-run Hypothesis properties with fixed seed
-        run: pytest -m property --hypothesis-seed=0 -q
-      - uses: actions/upload-artifact@v4
-        if: matrix.python-version == '3.13'
-        with:
-          name: coverage-xml
-          path: coverage.xml
+      - name: Verify static arm64 cross-build
+        run: CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -o /tmp/geode-arm64 ./cmd/geode
 
   go-integration:
     runs-on: ubuntu-latest
@@ -121,20 +75,6 @@ jobs:
       - name: Real skopeo against local OCI registry
         run: go test -tags=integration -count=1 ./internal/image
 
-  integration:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.13'
-          cache: pip
-          cache-dependency-path: pyproject.toml
-      - run: sudo apt-get update && sudo apt-get install -y skopeo
-      - run: python -m pip install -e '.[dev]'
-      - name: Real skopeo against local OCI registry
-        run: pytest -m integration -q
-
   debian-package:
     runs-on: ubuntu-latest
     container: debian:trixie
@@ -144,9 +84,8 @@ jobs:
         run: |
           apt-get update
           apt-get install -y --no-install-recommends git ca-certificates \
-            debhelper-compat dh-python pybuild-plugin-pyproject python3-all \
-            python3-setuptools python3-urwid build-essential devscripts
-      - name: Build binary package
+            debhelper-compat build-essential golang-go devscripts
+      - name: Build static binary package
         run: |
           dpkg-buildpackage -us -uc -b
           mkdir -p artifacts

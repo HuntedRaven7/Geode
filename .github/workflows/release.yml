@@ -17,8 +17,7 @@ jobs:
         run: |
           apt-get update
           apt-get install -y --no-install-recommends git ca-certificates \
-            debhelper-compat dh-python pybuild-plugin-pyproject python3-all \
-            python3-setuptools python3-urwid build-essential devscripts
+            debhelper-compat build-essential golang-go devscripts
       - run: |
           dpkg-buildpackage -us -uc -b
           mkdir -p artifacts

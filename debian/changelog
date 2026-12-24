@@ -1,3 +1,9 @@
+geode (0.4.0-1) unstable; urgency=medium
+
+  * Rewrite the installer in Go with a Bubble Tea TUI and ship a single static binary.
+
+ -- geode contributors <geode@local>  Wed, 23 Dec 2026 00:00:00 +0000
+
 geode (0.3.0-1) unstable; urgency=medium
 
   * Rename installer from debknife to Geode.

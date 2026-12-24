@@ -1,6 +1,6 @@
 # Geode
 
-An archinstall-style terminal installer for **bootc composefs** systems, built on Debian 13 and modeled after [butterknife](https://justaguy.dev/drew/butterknife).
+An archinstall-style terminal installer for **bootc composefs** systems, built on Debian 13 and modeled after [butterknife](https://justaguy.dev/drew/butterknife). Written in Go with a Bubble Tea TUI and shipped as a single static binary.
 
 Boot a Debian 13 live ISO, pick a disk, optionally enter any bootc-compatible container reference (Debian, Fedora/Bluefin/Dakota, Arch/blueprint, …), and reboot into the installed image. Geode checks the image before installing it, lets bootc choose the storage backend (composefs or ostree) based on the image, and injects machine-local `/etc` configuration before first boot.
 
@@ -64,27 +64,27 @@ sudo GEODE_CONFIG=/path/to/preseed.toml ./iso/build.sh
 sudo GEODE_LOCAL_DEB=1 ./iso/build.sh              # local package instead of Gems
 ```
 
-Upstream tool pins in `iso/versions.env` and Python/GitHub Actions dependencies are tracked by [Renovate](renovate.json5). Version tags trigger `.github/workflows/release.yml`, which builds/publishes the `.deb`, live ISO, and `SHA256SUMS` as a GitHub Release.
+Upstream tool pins in `iso/versions.env` and Go/GitHub Actions dependencies are tracked by [Renovate](renovate.json5). Version tags trigger `.github/workflows/release.yml`, which builds/publishes the `.deb`, live ISO, and `SHA256SUMS` as a GitHub Release.
 
 ## Development & testing
 
 ```sh
-python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'
-.venv/bin/ruff check src tests
-.venv/bin/pytest --cov=geode
+go test -race -count=1 ./...
+go vet ./...
+go test -tags=integration -count=1 ./internal/image   # needs skopeo
 ```
 
 Test layers:
 
 | Layer | Location | What it covers |
 | --- | --- | --- |
-| Unit | `tests/test_*.py` | config parsing/validation, ref parsing, backend detection, DPS layouts, command-plan generation, `/etc` injection |
-| Property-based (Hypothesis) | `tests/test_property.py` | injection safety, secret redaction in argv, idempotence, path-traversal safety, layout invariants |
-| End-to-end | `tests/e2e/` | full CLI + urwid TUI flows, injected deployment files, safety guards, and fault injection against a fake external toolchain (`skopeo`, `podman`, `sfdisk`, `bootc`, …), plus ISO recipe checks |
-| Integration | `tests/integration/` | real `skopeo` against an in-process OCI registry (`pytest -m integration`) |
+| Unit | `internal/*/*_test.go` | config parsing/validation, ref parsing, backend detection, DPS layouts, command-plan generation, `/etc` injection, runner redaction, TUI model |
+| Property-based (`pgregory.net/rapid`) | `internal/plan/property_test.go` | injection safety, secret redaction in argv, path-traversal safety, ref-parsing invariants |
+| End-to-end | `internal/cli/e2e_test.go`, `tests/e2e/faketool` | full CLI flows, injected deployment files, safety guards, and fault injection against a fake external toolchain (`skopeo`, `podman`, `sfdisk`, `bootc`, …), plus ISO recipe checks |
+| Integration | `internal/image/integration_test.go` | real `skopeo` against an in-process OCI registry (`-tags=integration`) |
 | Real VM (manual/CI opt-in) | `tests/e2e/vm_test.sh` | QEMU/KVM unattended install from a built ISO + first-boot SSH verification (`vm-e2e` label or `workflow_dispatch`) |
 
-Unit, property, e2e, and integration tests touch no real disks or external registries; only the opt-in VM test uses a scratch qcow2 disk.
+Unit, property, e2e, and integration tests touch no real disks or external registries; only the opt-in VM test uses a scratch qcow2 disk. Debian 13 provides Go 1.24; `go.mod` targets `go 1.24.0` and builds with `CGO_ENABLED=0` for a static binary.
 
 ## License
 

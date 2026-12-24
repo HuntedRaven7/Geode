@@ -2,15 +2,14 @@ Source: geode
 Section: admin
 Priority: optional
 Maintainer: Geode contributors <geode@local>
-Build-Depends: debhelper-compat (= 13), dh-python, pybuild-plugin-pyproject,
- python3-all, python3-setuptools, python3-urwid
+Build-Depends: debhelper-compat (= 13), build-essential, golang-go (>= 2:1.24~2)
 Standards-Version: 4.7.0
 Rules-Requires-Root: no
 Homepage: https://github.com/HuntedRaven7/Gems
 
 Package: geode
-Architecture: all
-Depends: ${python3:Depends}, ${misc:Depends}, python3-urwid, podman, skopeo,
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}, podman, skopeo,
  cryptsetup-bin, util-linux, openssl, coreutils, sudo
 Description: Archinstall-style TUI installer for bootc composefs images
  Geode boots from a Debian 13 live ISO, checks a bootc-compatible container
@@ -21,3 +20,6 @@ Description: Archinstall-style TUI installer for bootc composefs images
  .
  A TOML config baked into the ISO can pin a default image; when unset, the TUI
  prompts for a container reference. Unattended installs are supported.
+ .
+ This package contains a single statically linked Go binary with a Bubble Tea
+ TUI; no Python interpreter is required.
