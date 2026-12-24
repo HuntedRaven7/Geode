@@ -30,7 +30,7 @@ func TestSubprocessRunAndDryRun(t *testing.T) {
 	if err != nil || fail.ExitCode != 3 {
 		t.Fatalf("unexpected failing result: %+v %v", fail, err)
 	}
-	if strings.Contains(fail.Stderr, "topsecret") {
+	if strings.Contains(log.String(), "topsecret") {
 		t.Fatal("stderr was logged unredacted")
 	}
 	if _, err := s.Run(ctx, nil, Options{}); err == nil {

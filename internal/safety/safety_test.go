@@ -9,8 +9,8 @@ import (
 )
 
 func TestParseMountinfoAndCmdline(t *testing.T) {
-	mountinfo := "26 20 8:1 / / rw,relatime ext4 /dev/vdb2 rw,relatime\n" +
-		"30 20 8:1 / /live rw,relatime ext4 /dev/sr0 rw,relatime\n"
+	mountinfo := "26 20 8:1 / / rw,relatime - ext4 /dev/vdb2 rw,relatime\n" +
+		"30 20 8:1 / /live rw,relatime - ext4 /dev/sr0 rw,relatime\n"
 	devs := ParseMountinfo(mountinfo)
 	if !devs["/dev/vdb2"] || !devs["/dev/sr0"] {
 		t.Fatalf("unexpected mountinfo devices: %v", devs)
@@ -22,13 +22,13 @@ func TestParseMountinfoAndCmdline(t *testing.T) {
 }
 
 func TestCheckTargetDisk(t *testing.T) {
-	t.Setenv("GEODE_MOUNTINFO", "26 20 8:1 / / rw,relatime ext4 /dev/vdb2 rw,relatime\n")
+	t.Setenv("GEODE_MOUNTINFO", "26 20 8:1 / / rw,relatime - ext4 /dev/vdb2 rw,relatime\n")
 	t.Setenv("GEODE_CMDLINE", "BOOT_IMAGE=/vmlinuz root=/dev/vdb2 quiet")
 	ctx := context.Background()
 	if issues := CheckTargetDisk(ctx, nil, "/dev/vdb2", nil); len(issues) == 0 {
 		t.Fatal("booted disk must be refused")
 	}
-	if issues := CheckTargetDisk(ctx, nil, "/dev/vdb2p3", nil); len(issues) == 0 {
+	if issues := CheckTargetDisk(ctx, nil, "/dev/vdb3", nil); len(issues) == 0 {
 		t.Fatal("partition of booted disk must be refused")
 	}
 	if issues := CheckTargetDisk(ctx, nil, "/dev/sda", []string{"/dev/sda1"}); len(issues) == 0 {
