@@ -123,7 +123,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.appendLog("Press Esc to return to the main menu.")
 		return m, nil
 	case shellDoneMsg:
-		return m, tea.RestoreTerminal
+		return m, nil
 	case tea.KeyMsg:
 		return m.handleKey(msg)
 	}
@@ -174,7 +174,7 @@ func (m *Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	default:
-		return m, m.handleFormKey(msg)
+		return m.handleFormKey(msg)
 	}
 }
 
@@ -301,13 +301,9 @@ func (m *Model) openRecoveryShell() tea.Cmd {
 	if shell == "" {
 		shell = "/bin/bash"
 	}
-	return tea.Batch(
-		tea.ReleaseTerminal,
-		func() tea.Msg {
-			_ = exec.Command(shell).Run()
-			return shellDoneMsg{}
-		},
-	)
+	return tea.ExecProcess(exec.Command(shell), func(error) tea.Msg {
+		return shellDoneMsg{}
+	})
 }
 
 func (m *Model) handleFormKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
@@ -538,12 +534,31 @@ func (m *Model) View() string {
 func (m *Model) viewMenu() string {
 	var b strings.Builder
 	b.WriteString(" Choose a section to configure, then confirm in Summary:\n\n")
+	imageValue := m.Cfg.Image
+	if m.ImagePinned && imageValue != "" {
+		imageValue = "pinned: " + imageValue
+	} else if imageValue == "" {
+		imageValue = "insert container: ..."
+	}
+	values := []string{
+		"wifi: " + orDefault(m.Cfg.WifiSSID, "wired"),
+		fmt.Sprintf("%s (%s)", orDefault(m.Cfg.Disk, "select"), m.Cfg.EffectiveInstallMode()),
+		orDefault(m.Cfg.Filesystem, "image default"),
+		imageValue,
+		m.Cfg.Hostname + " / " + m.Cfg.Timezone,
+		orDefault(m.Cfg.Username, "root keys"),
+		orDefault(strings.Join(m.Cfg.Kargs, " "), "(none)"),
+		"review & install",
+		"drop to shell",
+		"exit installer",
+	}
 	for i, item := range menuItems {
 		label := fmt.Sprintf("  %-20s", item)
+		value := dimStyle.Render("[" + values[i] + "]")
 		if i == m.menuIndex {
-			b.WriteString(focusStyle.Render(label) + "\n")
+			b.WriteString(focusStyle.Render(label) + value + "\n")
 		} else {
-			b.WriteString(label + "\n")
+			b.WriteString(label + value + "\n")
 		}
 	}
 	return b.String()

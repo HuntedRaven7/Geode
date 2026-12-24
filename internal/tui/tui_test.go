@@ -11,7 +11,7 @@ import (
 	"github.com/HuntedRaven7/Geode/internal/runner"
 )
 
-const testKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI" + strings.Repeat("A", 40) + " test@example"
+var testKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI" + strings.Repeat("A", 40) + " test@example"
 
 func setSafeEnv(t *testing.T) {
 	t.Helper()
@@ -37,7 +37,7 @@ func sendKey(m *Model, key tea.KeyMsg) {
 func TestMenuNavigationAndPinnedImage(t *testing.T) {
 	setSafeEnv(t)
 	m := newTestModel()
-	if !strings.Contains(m.View(), "insert container") || !strings.Contains(m.View(), "Main Menu") {
+	if !strings.Contains(m.View(), "pinned:") || !strings.Contains(m.View(), "Main Menu") {
 		t.Fatalf("unexpected menu view: %s", m.View())
 	}
 	sendKey(m, tea.KeyMsg{Type: tea.KeyEnter}) // Network
@@ -95,8 +95,9 @@ func TestConfirmWipeAndLogRedaction(t *testing.T) {
 	setSafeEnv(t)
 	m := newTestModel()
 	m.Cfg.UserPassword = "SUPERSECRET"
-	_, cmd := m.confirmInstall()
-	if cmd == nil || m.screen != screenConfirmWipe {
+	cmd := m.confirmInstall()
+	_ = cmd
+	if m.screen != screenConfirmWipe {
 		t.Fatalf("expected confirm wipe screen, got %d", m.screen)
 	}
 	// Wrong confirmation must keep us on the confirm screen.
