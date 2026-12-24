@@ -55,6 +55,7 @@ jobs:
       - name: Tidy modules and check formatting
         run: |
           go mod tidy
+          git diff --exit-code -- go.mod go.sum
           test -z "$(gofmt -l .)"
       - name: Vet
         run: go vet ./...
@@ -62,6 +63,12 @@ jobs:
         run: go test -race -count=1 ./...
       - name: Verify static arm64 cross-build
         run: CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -o /tmp/geode-arm64 ./cmd/geode
+      - uses: actions/upload-artifact@v4
+        with:
+          name: go-mod-tidied
+          path: |
+            go.mod
+            go.sum
 
   go-integration:
     runs-on: ubuntu-latest
