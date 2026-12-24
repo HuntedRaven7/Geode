@@ -8,7 +8,7 @@ import (
 	"github.com/HuntedRaven7/Geode/internal/image"
 )
 
-const validKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI" + strings.Repeat("A", 40) + " test@example"
+var validKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI" + strings.Repeat("A", 40) + " test@example"
 
 func baseConfig() config.Config {
 	cfg := config.Default()

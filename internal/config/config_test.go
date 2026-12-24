@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-const validKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI" + "A" + strings.Repeat("A", 40) + " test@example"
+var validKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI" + "A" + strings.Repeat("A", 40) + " test@example"
 
 func TestLoadLayersAndOverrides(t *testing.T) {
 	dir := t.TempDir()
