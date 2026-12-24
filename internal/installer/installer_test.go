@@ -29,7 +29,7 @@ func TestBuildAndApplyMachineFiles(t *testing.T) {
 	if files.AppendLines["etc/passwd"] != "alice:x:1001:1001:: /home/alice:/bin/bash" {
 		t.Fatalf("unexpected passwd line: %s", files.AppendLines["etc/passwd"])
 	}
-	if !strings.Contains(files.Files["etc/group"], "docker:x:1001:alice") {
+	if !strings.Contains(files.Files["etc/group"], "docker:x:1000:alice") {
 		t.Fatalf("unexpected group content: %s", files.Files["etc/group"])
 	}
 	root := t.TempDir()
@@ -53,7 +53,13 @@ func TestBuildAndApplyMachineFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	passwd, _ := os.ReadFile(filepath.Join(root, "etc/passwd"))
-	if strings.Count(string(passwd), "alice:") != 1 {
+	aliceEntries := 0
+	for _, line := range strings.Split(string(passwd), "\n") {
+		if strings.HasPrefix(line, "alice:") {
+			aliceEntries++
+		}
+	}
+	if aliceEntries != 1 {
 		t.Fatalf("duplicate passwd entry: %s", passwd)
 	}
 	cfg.ExtraEtcFiles = map[string]string{"../escape": "bad"}

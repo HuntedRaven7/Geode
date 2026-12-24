@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -87,7 +88,13 @@ func writePreseed(t *testing.T, extra ...string) string {
 		`user_password_hash = "` + testHash + `"`,
 		`user_ssh_keys = ["` + validKey + `"]`,
 	}
-	lines = append(lines, extra...)
+	for _, override := range extra {
+		key := strings.SplitN(override, " ", 2)[0]
+		lines = slices.DeleteFunc(lines, func(line string) bool {
+			return strings.HasPrefix(line, key+" ")
+		})
+		lines = append(lines, override)
+	}
 	if err := os.WriteFile(path, []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
