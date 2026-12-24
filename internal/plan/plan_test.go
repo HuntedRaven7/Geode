@@ -79,7 +79,8 @@ func TestOfflineOCIAndBootStack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.Steps[0].Name != "import-local-image" || !contains(p.Steps[0].Argv, OfflineTag) {
+	if p.Steps[0].Name != "import-local-image" ||
+		!contains(p.Steps[0].Argv, "containers-storage:"+OfflineTag) {
 		t.Fatalf("unexpected offline steps: %+v", p.Steps[0])
 	}
 	composefs := &image.ImageInspection{Markers: image.ImageMarkers{HasComposefsMarker: true}}
